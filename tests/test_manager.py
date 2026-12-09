@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+from homeassistant.helpers.device_registry import DeviceInfo
 import pytest
 
 from custom_components.zaptec import manager as manager_module
@@ -359,14 +360,14 @@ async def test_stream_supervisor_does_not_reset_when_the_retry_never_connects(
 class FakeEntity:
     """Records the device info an entity is created with."""
 
-    def __init__(self, *, device_info: dict[str, Any], **kwargs: object) -> None:
+    def __init__(self, *, device_info: DeviceInfo, **kwargs: object) -> None:
         """Store the device info."""
         self.device_info = device_info
 
 
 def _device_link_setup(
     monkeypatch: pytest.MonkeyPatch, tracked: set[str]
-) -> tuple[ZaptecManager, Installation, MagicMock]:
+) -> tuple[ZaptecManager, Installation, Charger, MagicMock]:
     """Return a manager with one installation and charger, and a fake device registry."""
     zaptec = SimpleNamespace(redact=lambda v, **_: v, show_all_updates=False)
     install = Installation({"Id": "inst-1", "Name": "Home"}, zaptec)  # type: ignore[arg-type]
@@ -384,12 +385,12 @@ def _device_link_setup(
         tracked_devices=tracked,
     )
     manager.device_coordinators = {install.id: None, CHARGER_ID: None}  # type: ignore[dict-item]
-    return manager, install, registry
+    return manager, install, charger, registry
 
 
 def test_charger_device_links_to_installation_device(monkeypatch: pytest.MonkeyPatch) -> None:
     """Chargers point at the installation's device registry id, not its identifiers."""
-    manager, install, registry = _device_link_setup(monkeypatch, {"inst-1", CHARGER_ID})
+    manager, install, charger, registry = _device_link_setup(monkeypatch, {"inst-1", CHARGER_ID})
     description = ZaptecEntityDescription(key="test", cls=FakeEntity)  # type: ignore[arg-type]
 
     _, charger_entity = manager.create_entities_from_zaptec([description], [description])
@@ -401,21 +402,31 @@ def test_charger_device_links_to_installation_device(monkeypatch: pytest.MonkeyP
         model=install.model,
         name="Home",
     )
-    assert charger_entity.device_info["via_device_id"] == "install-device-id"
-    assert "via_device" not in charger_entity.device_info
+    assert charger_entity.device_info == DeviceInfo(
+        manufacturer=MANUFACTURER,
+        identifiers={(DOMAIN, CHARGER_ID)},
+        model=charger.model,
+        name="Garage",
+        via_device_id="install-device-id",
+    )
 
 
 def test_charger_device_without_tracked_installation_has_no_link(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An untracked installation gets no device, so the charger is not linked to one."""
-    manager, _, registry = _device_link_setup(monkeypatch, {CHARGER_ID})
+    manager, _, charger, registry = _device_link_setup(monkeypatch, {CHARGER_ID})
     description = ZaptecEntityDescription(key="test", cls=FakeEntity)  # type: ignore[arg-type]
 
     (charger_entity,) = manager.create_entities_from_zaptec([description], [description])
 
     registry.async_get_or_create.assert_not_called()
-    assert "via_device_id" not in charger_entity.device_info
+    assert charger_entity.device_info == DeviceInfo(
+        manufacturer=MANUFACTURER,
+        identifiers={(DOMAIN, CHARGER_ID)},
+        model=charger.model,
+        name="Garage",
+    )
 
 
 class FakeZaptec:

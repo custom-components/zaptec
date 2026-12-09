@@ -156,26 +156,27 @@ class ZaptecManager:
             *self.device_coordinators.values(),
         ]
 
-    def _common_device_info(self, zaptec_obj: ZaptecBase) -> DeviceInfo:
-        """Return the device info shared by all entities of a Zaptec object."""
-        return DeviceInfo(
-            manufacturer=MANUFACTURER,
-            identifiers={(DOMAIN, zaptec_obj.id)},
-            model=zaptec_obj.model,
-            name=self.name_prefix + zaptec_obj.name,
-        )
+    def _device_fields(self, zaptec_obj: ZaptecBase) -> dict[str, Any]:
+        """Return the device fields shared by all entities of a Zaptec object."""
+        return {
+            "manufacturer": MANUFACTURER,
+            "identifiers": {(DOMAIN, zaptec_obj.id)},
+            "model": zaptec_obj.model,
+            "name": self.name_prefix + zaptec_obj.name,
+        }
 
     def create_entities_from_descriptions(
         self,
         descriptions: Iterable[ZaptecEntityDescription],
         zaptec_obj: ZaptecBase,
-        device_info: DeviceInfo,
+        via_device_id: str | None = None,
     ) -> list[ZaptecBaseEntity]:
         """Create entities from EntityDescription objects."""
 
-        # Start with the common device info and append the provided device info
-        dev_info = self._common_device_info(zaptec_obj)
-        dev_info.update(device_info)
+        fields = self._device_fields(zaptec_obj)
+        if via_device_id is not None:
+            fields["via_device_id"] = via_device_id
+        dev_info = DeviceInfo(**fields)
 
         entities: list[ZaptecBaseEntity] = []
         for description in descriptions:
@@ -239,18 +240,15 @@ class ZaptecManager:
         # the listed entities for each object type
         for obj in self.zaptec.objects():
             if isinstance(obj, Installation):
-                info = DeviceInfo()
-
                 entities.extend(
                     self.create_entities_from_descriptions(
                         installation_descriptions,
                         obj,
-                        info,
                     )
                 )
 
             elif isinstance(obj, Charger):
-                info = DeviceInfo()
+                via_device_id = None
                 if (
                     obj.id in self.tracked_devices
                     and obj.installation is not None
@@ -260,15 +258,15 @@ class ZaptecManager:
                     # before the charger entities are added
                     device = dr.async_get(self.hass).async_get_or_create(
                         config_entry_id=self.config_entry.entry_id,
-                        **self._common_device_info(obj.installation),
+                        **self._device_fields(obj.installation),
                     )
-                    info["via_device_id"] = device.id
+                    via_device_id = device.id
 
                 entities.extend(
                     self.create_entities_from_descriptions(
                         charger_descriptions,
                         obj,
-                        info,
+                        via_device_id,
                     )
                 )
 
