@@ -15,6 +15,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity import DeviceInfo, EntityDescription
 from homeassistant.util.ssl import get_default_context
 
@@ -155,22 +156,27 @@ class ZaptecManager:
             *self.device_coordinators.values(),
         ]
 
+    def _device_fields(self, zaptec_obj: ZaptecBase) -> dict[str, Any]:
+        """Return the device fields shared by all entities of a Zaptec object."""
+        return {
+            "manufacturer": MANUFACTURER,
+            "identifiers": {(DOMAIN, zaptec_obj.id)},
+            "model": zaptec_obj.model,
+            "name": self.name_prefix + zaptec_obj.name,
+        }
+
     def create_entities_from_descriptions(
         self,
         descriptions: Iterable[ZaptecEntityDescription],
         zaptec_obj: ZaptecBase,
-        device_info: DeviceInfo,
+        via_device_id: str | None = None,
     ) -> list[ZaptecBaseEntity]:
         """Create entities from EntityDescription objects."""
 
-        # Start with the common device info and append the provided device info
-        dev_info = DeviceInfo(
-            manufacturer=MANUFACTURER,
-            identifiers={(DOMAIN, zaptec_obj.id)},
-            model=zaptec_obj.model,
-            name=self.name_prefix + zaptec_obj.name,
-        )
-        dev_info.update(device_info)
+        fields = self._device_fields(zaptec_obj)
+        if via_device_id is not None:
+            fields["via_device_id"] = via_device_id
+        dev_info = DeviceInfo(**fields)
 
         entities: list[ZaptecBaseEntity] = []
         for description in descriptions:
@@ -234,26 +240,33 @@ class ZaptecManager:
         # the listed entities for each object type
         for obj in self.zaptec.objects():
             if isinstance(obj, Installation):
-                info = DeviceInfo()
-
                 entities.extend(
                     self.create_entities_from_descriptions(
                         installation_descriptions,
                         obj,
-                        info,
                     )
                 )
 
             elif isinstance(obj, Charger):
-                info = DeviceInfo()
-                if obj.installation:
-                    info["via_device"] = (DOMAIN, obj.installation.id)
+                via_device_id = None
+                if (
+                    obj.id in self.tracked_devices
+                    and obj.installation is not None
+                    and obj.installation.id in self.tracked_devices
+                ):
+                    # via_device_id needs the installation device to exist
+                    # before the charger entities are added
+                    device = dr.async_get(self.hass).async_get_or_create(
+                        config_entry_id=self.config_entry.entry_id,
+                        **self._device_fields(obj.installation),
+                    )
+                    via_device_id = device.id
 
                 entities.extend(
                     self.create_entities_from_descriptions(
                         charger_descriptions,
                         obj,
-                        info,
+                        via_device_id,
                     )
                 )
 
