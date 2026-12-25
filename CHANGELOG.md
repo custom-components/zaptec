@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.9
+
+Migration of the API facing parts of the integrating to a self contained
+package
+
+  https://github.com/ha-zaptec-community/pyzaptec
+
+
 ## 0.8.8
 
 This is a maintenance release fixing a lot of minor issues.

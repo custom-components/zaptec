@@ -3,6 +3,20 @@
 This document intends to contain various documentation and tips & tricks for
 developing the integration.
 
+## Q: Where did `custom_components/zaptec/zaptec/api.py` go?
+
+> [!IMPORTANT]
+> **BREAKING CHANGES**.
+>
+> The Zaptec API access module have been moved to a separate Python package
+> https://github.com/ha-zaptec-community/pyzaptec. This is to separate the
+> access library from the HA integration, which is in line with HAs architecture.
+> See https://contributors.home-assistant.io/core/integrations/api-library/ for
+> more information.
+>
+> To develop both at the same time, you can check out `pyzaptec` as a subdir
+> in this repo. See [setting up the dev container](#setting-up-the-dev-container)
+
 ## Project structure
 
 The project is divided into two major modules/libries
@@ -112,6 +126,15 @@ see the documentation for git on how to set that up.
 
        # Here you can use your own fork address of zaptec
        git clone https://github.com/custom-components/zaptec.git
+
+   **Optional**: If you also want to work on pyzaptec in the same dev container,
+   you can check it out in the same directory
+
+       # Go to the ha-zaptec dir and clone your own fork of pyzaptec
+       cd zaptec
+       git clone https://github.com/ha-zaptec-community/pyzaptec.git
+
+   The dev container will detect the presence of pyzaptec and set it up.
 
 2. Open VS Code and select "Open folder" (Ctrl+K Ctrl+O) and navigate to the
    directory with the zaptec integration
