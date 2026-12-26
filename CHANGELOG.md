@@ -7,6 +7,7 @@ package
 
   https://github.com/ha-zaptec-community/pyzaptec
 
+* CI, devcontainer and project setup
 
 ## 0.8.8
 
