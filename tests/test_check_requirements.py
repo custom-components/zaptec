@@ -13,6 +13,9 @@ import pytest
 
 from scripts import check_requirements
 
+RATE_LIMIT_NOW = datetime(2026, 12, 26, 17, tzinfo=UTC)
+RATE_LIMIT_TIMESTAMP = int(RATE_LIMIT_NOW.timestamp())
+
 
 def test_tags_are_sorted_as_versions(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep stable releases in numerical rather than alphabetical order."""
@@ -253,11 +256,20 @@ def test_versions_are_fetched_for_new_constraints(monkeypatch: pytest.MonkeyPatc
     assert get_versions.call_args_list == [call("first"), call("second")]
 
 
-def http_error(status: int, retry_after: str | None = None) -> HTTPError:
+def http_error(
+    status: int,
+    retry_after: str | None = None,
+    remaining: str | None = None,
+    reset: str | None = None,
+) -> HTTPError:
     """Create an HTTP error with optional retry instructions."""
     headers = Message()
     if retry_after is not None:
         headers["Retry-After"] = retry_after
+    if remaining is not None:
+        headers["X-RateLimit-Remaining"] = remaining
+    if reset is not None:
+        headers["X-RateLimit-Reset"] = reset
     return HTTPError("https://example.com", status, "error", headers, None)
 
 
@@ -298,11 +310,90 @@ def test_rate_limit_retries(
 
 
 @pytest.mark.parametrize(
+    ("retry_after", "remaining", "reset", "expected_delay"),
+    [
+        pytest.param("3", None, None, 3, id="forbidden-retry-after"),
+        pytest.param("", None, None, 1, id="forbidden-empty-retry-after"),
+        pytest.param(None, "0", str(RATE_LIMIT_TIMESTAMP + 5), 5, id="forbidden-primary-limit"),
+        pytest.param(None, "0", str(RATE_LIMIT_TIMESTAMP + 60), 60, id="reset-at-delay-cap"),
+        pytest.param(
+            "3", "0", str(RATE_LIMIT_TIMESTAMP + 5), 5, id="reset-later-than-retry-after"
+        ),
+        pytest.param(
+            "8", "0", str(RATE_LIMIT_TIMESTAMP + 5), 8, id="retry-after-later-than-reset"
+        ),
+        pytest.param(None, "0", str(RATE_LIMIT_TIMESTAMP - 5), 1, id="reset-already-passed"),
+    ],
+)
+@pytest.mark.parametrize("status", [403, 429])
+def test_rate_limit_retries_with_headers(
+    monkeypatch: pytest.MonkeyPatch,
+    status: int,
+    retry_after: str | None,
+    remaining: str | None,
+    reset: str | None,
+    expected_delay: int,
+) -> None:
+    """Respect the later server delay for marked rate-limit responses."""
+    error = http_error(status, retry_after, remaining, reset)
+    response = BytesIO(b"ok")
+    urlopen = MagicMock(side_effect=[error, response])
+    sleep = MagicMock()
+    clock = MagicMock(wraps=datetime)
+    clock.now.return_value = RATE_LIMIT_NOW
+    close = MagicMock()
+    monkeypatch.setattr(error, "close", close)
+    monkeypatch.setattr(check_requirements.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(check_requirements.time, "sleep", sleep)
+    monkeypatch.setattr(check_requirements, "datetime", clock)
+
+    assert check_requirements.open_url("https://example.com") is response
+    assert urlopen.call_args_list == [call("https://example.com"), call("https://example.com")]
+    close.assert_called_once_with()
+    sleep.assert_called_once_with(expected_delay)
+
+
+@pytest.mark.parametrize(
+    ("remaining", "reset"),
+    [
+        pytest.param(None, None, id="permission-denied"),
+        pytest.param("1", None, id="remaining-positive"),
+        pytest.param("0", None, id="missing-reset"),
+        pytest.param("0", "invalid", id="invalid-reset"),
+        pytest.param("0", "9" * 5000, id="oversized-reset"),
+        pytest.param("0", str(RATE_LIMIT_TIMESTAMP + 61), id="reset-exceeds-limit"),
+    ],
+)
+def test_forbidden_responses_not_retried_without_safe_delay(
+    monkeypatch: pytest.MonkeyPatch, remaining: str | None, reset: str | None
+) -> None:
+    """Propagate permissions errors and reset times we cannot safely wait for."""
+    error = http_error(403, remaining=remaining, reset=reset)
+    urlopen = MagicMock(side_effect=error)
+    sleep = MagicMock()
+    clock = MagicMock(wraps=datetime)
+    clock.now.return_value = RATE_LIMIT_NOW
+    monkeypatch.setattr(check_requirements.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(check_requirements.time, "sleep", sleep)
+    monkeypatch.setattr(check_requirements, "datetime", clock)
+
+    with pytest.raises(HTTPError) as exc_info:
+        check_requirements.open_url("https://example.com")
+
+    assert exc_info.value is error
+    urlopen.assert_called_once_with("https://example.com")
+    sleep.assert_not_called()
+
+
+@pytest.mark.parametrize(
     ("errors", "expected_sleeps"),
     [
         pytest.param([http_error(503)], [], id="other-http-error"),
         pytest.param([http_error(429, "61")], [], id="retry-after-exceeds-limit"),
         pytest.param([http_error(429) for _ in range(4)], [1, 2, 4], id="retry-exhausted"),
+        pytest.param(
+            [http_error(403, "1") for _ in range(4)], [1, 1, 1], id="forbidden-retry-exhausted"
+        ),
     ],
 )
 def test_request_failures_are_not_hidden(

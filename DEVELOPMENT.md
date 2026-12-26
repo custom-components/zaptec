@@ -175,6 +175,8 @@ Add `--suggest-lower-minimum` to also search older fetched releases for a
 potentially lower minimum. This optional search makes additional network requests.
 The minimum-version check fetches tags until it finds the minimum or runs out of
 tags; the optional search fetches up to two additional pages.
+Rate-limited requests are retried only when the required wait is at most 60
+seconds; a missing or invalid primary rate-limit reset time fails the check.
 
 # Zaptec model and behaviors
 

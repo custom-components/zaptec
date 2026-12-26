@@ -36,11 +36,17 @@ def open_url(url: str) -> addinfourl:
         try:
             return urllib.request.urlopen(url)  # noqa: S310
         except urllib.error.HTTPError as error:
-            if error.code != HTTPStatus.TOO_MANY_REQUESTS or attempt == MAX_REQUEST_ATTEMPTS - 1:
+            remaining = error.headers.get("X-RateLimit-Remaining", "").strip(" \t")
+            retry_after_header = error.headers.get("Retry-After")
+            rate_limited = error.code == HTTPStatus.TOO_MANY_REQUESTS or (
+                error.code == HTTPStatus.FORBIDDEN
+                and (retry_after_header is not None or remaining == "0")
+            )
+            if not rate_limited or attempt == MAX_REQUEST_ATTEMPTS - 1:
                 raise
 
             delay: float = 2**attempt
-            retry_after = error.headers.get("Retry-After", "").strip(" \t")
+            retry_after = (retry_after_header or "").strip(" \t")
             if retry_after:
                 if retry_after.isascii() and retry_after.isdigit():
                     with suppress(ValueError):
@@ -51,6 +57,16 @@ def open_url(url: str) -> addinfourl:
                         delay = max(0, (retry_at - datetime.now(UTC)).total_seconds())
                     except (TypeError, ValueError, OverflowError):
                         pass
+            if remaining == "0":
+                reset = error.headers.get("X-RateLimit-Reset", "").strip(" \t")
+                if not reset.isascii() or not reset.isdigit():
+                    print(f"Rate limit reset time missing or invalid for {url}", file=sys.stderr)
+                    raise
+                try:
+                    delay = max(delay, int(reset) - datetime.now(UTC).timestamp())
+                except (ValueError, OverflowError) as reset_error:
+                    print(f"Rate limit reset time invalid for {url}", file=sys.stderr)
+                    raise error from reset_error
             if delay > MAX_RETRY_DELAY:
                 raise
             error.close()
