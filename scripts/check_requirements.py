@@ -53,11 +53,11 @@ def open_url(url: str) -> addinfourl:
             if retry_after:
                 if retry_after.isascii() and retry_after.isdigit():
                     with suppress(ValueError):
-                        delay = int(retry_after)
+                        delay = max(delay, int(retry_after))
                 else:
                     try:
                         retry_at = parsedate_to_datetime(retry_after)
-                        delay = max(0, (retry_at - datetime.now(UTC)).total_seconds())
+                        delay = max(delay, (retry_at - datetime.now(UTC)).total_seconds())
                     except (TypeError, ValueError, OverflowError):
                         pass
             if remaining == "0":
