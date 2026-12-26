@@ -13,7 +13,10 @@
     },
     "mounts": [
         // To add support for git with ssh in the dev container, uncomment the line below.
-        // "source=${localEnv:HOME}/.ssh,target=/home/vscode/.ssh,type=bind"
+        // "source=${localEnv:HOME}/.ssh,target=/home/vscode/.ssh,type=bind",
+        //
+        // Enable caching of uv dependencies between dev container rebuilds.
+        "source=uv-cache-volume,target=/home/vscode/.cache/uv,type=volume"
     ],
     "customizations": {
         "vscode": {
@@ -22,8 +25,7 @@
                 "github.vscode-pull-request-github",
                 "ms-python.python",
                 "ms-python.vscode-pylance",
-                "ryanluker.vscode-coverage-gutters",
-                "visualstudioexptteam.vscodeintellicode"
+                "ryanluker.vscode-coverage-gutters"
             ],
             "settings": {
                 "[python]": {
@@ -40,12 +42,23 @@
                     "/home/vscode/.local/lib/python3.14/site-packages"
                 ],
                 "python.analysis.typeCheckingMode": "basic",
-                "python.defaultInterpreterPath": "/usr/local/bin/python"
+                "python.defaultInterpreterPath": "/home/vscode/.local/bin/python"
             }
         }
     },
+    "containerEnv": {
+        // Tells uv exactly where to install dependencies on uv sync
+        "VIRTUAL_ENV": "/home/vscode/.local",
+        // Direct uv to use the persistent volume path
+        "UV_CACHE_DIR": "/home/vscode/.cache/uv",
+        // Prevent hard-linking errors across different filesystems
+        "UV_LINK_MODE": "copy",
+        // Set uv project environment outside the container workspace folder
+        "UV_PROJECT_ENVIRONMENT": "/home/vscode/.local"
+    },
     "remoteUser": "vscode",
     "features": {
+        "ghcr.io/devcontainers-extra/features/uv:1": {},
         "ghcr.io/devcontainers-extra/features/apt-packages:1": {
             "packages": [
                 "ffmpeg",

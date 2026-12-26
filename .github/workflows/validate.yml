@@ -9,7 +9,8 @@ on:
     branches:
       - master
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   hassfest: # https://developers.home-assistant.io/blog/2020/04/16/hassfest
@@ -17,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@v7
 
       - name: Run hassfest validation
         uses: home-assistant/actions/hassfest@master
@@ -36,28 +37,51 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@v7
 
       - name: Run ruff format
-        uses: astral-sh/ruff-action@0ce1b0bf8b818ef400413f810f8a11cdbda0034b # v4.0.0
+        uses: astral-sh/ruff-action@v4.1.0
         with:
           args: format --diff
           src: "."
-          version-file: "requirements.txt"
 
       - name: Run ruff check
-        uses: astral-sh/ruff-action@0ce1b0bf8b818ef400413f810f8a11cdbda0034b # v4.0.0
+        uses: astral-sh/ruff-action@v4.1.0
         with:
           args: check
           src: "."
-          version-file: "requirements.txt"
+
+  lint-mypy:
+    name: Mypy validation
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # Make an anchor "&python-versions" that can be accessed with "*python-versions"
+        python-version: &python-versions ["3.14"]
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v7
+
+      - name: Install the latest version of uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install requirements
+        run: |
+          uv sync --extra dev
+
+      - name: Run mypy tests
+        run: |
+          uv run mypy custom_components/zaptec
+        continue-on-error: true  # This is to be removed when the mypy errors have been fixed
 
   manifest-requirements:
     name: Manifest requirements validation
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout zaptec repo
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - name: Checkout the repository
+        uses: actions/checkout@v7
 
       - name: Check manifest requirements against latest HA dev branch
         run: |
@@ -84,23 +108,20 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.14"]
+        python-version: *python-versions
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@v7
 
-      - name: Setup Python ${{ matrix.python-version }}
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      - name: Install the latest version of uv
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
 
       - name: Install requirements
         run: |
-          pip install \
-              -r requirements.txt \
-              -r requirements_test.txt
+          uv sync --extra dev
 
-      - name: Tests suite
+      - name: Run testsuite
         run: |
-          pytest --cov=./custom_components/zaptec --cov-branch
-
+          uv run pytest
