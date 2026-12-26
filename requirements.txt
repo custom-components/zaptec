@@ -1,8 +1,0 @@
-colorlog==6.10.1
-homeassistant==2026.10.2
-pip>=25.0
-ruff==0.16.9
-
-# Copy from manifest.json to get this into the dev container
-# without needing to start HA
-pyzaptec>=0.8.9,<1.0

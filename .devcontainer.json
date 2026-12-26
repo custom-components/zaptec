@@ -13,15 +13,15 @@
     },
     "mounts": [
         // To add support for git with ssh in the dev container, uncomment the line below.
-        // "source=${localEnv:HOME}/.ssh,target=/home/vscode/.ssh,type=bind"
-
+        // "source=${localEnv:HOME}/.ssh,target=/home/vscode/.ssh,type=bind",
+        //
         // If you want to edit the pyzaptec repository in your local project,
         // you can either check it out in the workspace folder as "pyzaptec" or
         // you can mount a local copy of the pyzaptec repository into the dev container.
         // To do the latter, uncomment the line below and replace "/path/to/pyzaptec" with
         // the path to your local copy of the pyzaptec repository.
-        // "source=/path/to/pyzaptec,target=/workspaces/ha-zaptec/pyzaptec,type=bind"
-
+        // "source=/path/to/pyzaptec,target=${containerWorkspaceFolder}/pyzaptec,type=bind",
+        //
         // Enable caching of uv dependencies between dev container rebuilds.
         "source=uv-cache-volume,target=/home/vscode/.cache/uv,type=volume"
     ],

@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 from homeassistant.helpers.device_registry import DeviceInfo
 import pytest
+from pyzaptec import Charger, Installation
 
 from custom_components.zaptec import manager as manager_module
 from custom_components.zaptec.const import DOMAIN, MANUFACTURER
@@ -22,7 +23,6 @@ from custom_components.zaptec.manager import (
     ZaptecManager,
     _stream_supervisor,
 )
-from custom_components.zaptec.zaptec import Charger, Installation
 
 CHARGER_ID = "e6f5a1b2-0000-4000-8000-000000000001"
 
