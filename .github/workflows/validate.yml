@@ -73,7 +73,7 @@ jobs:
 
       - name: Run mypy tests
         run: |
-          uv run mypy src
+          uv run mypy custom_components/zaptec
         continue-on-error: true  # This is to be removed when the mypy errors have been fixed
 
   manifest-requirements:
