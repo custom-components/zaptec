@@ -55,7 +55,7 @@ def open_url(url: str) -> addinfourl:
                     try:
                         retry_at = parsedate_to_datetime(retry_after)
                         delay = max(0, (retry_at - datetime.now(UTC)).total_seconds())
-                    except (TypeError, ValueError, OverflowError):
+                    except TypeError, ValueError, OverflowError:
                         pass
             if remaining == "0":
                 reset = error.headers.get("X-RateLimit-Reset", "").strip(" \t")
