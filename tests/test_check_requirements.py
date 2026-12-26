@@ -277,6 +277,7 @@ def http_error(
     ("retry_after", "expected_delay"),
     [
         pytest.param(None, 1, id="exponential-backoff"),
+        pytest.param("0", 1, id="retry-after-zero"),
         pytest.param("3", 3, id="retry-after-seconds"),
         pytest.param(" \t3 \t", 3, id="retry-after-seconds-whitespace"),
         pytest.param("invalid", 1, id="invalid-header"),
@@ -284,15 +285,17 @@ def http_error(
         pytest.param("٣", 1, id="retry-after-non-ascii-decimal"),
         pytest.param("9" * 5000, 1, id="retry-after-oversized-integer"),
         pytest.param("Sat, 26 Dec 2026 17:00:05 GMT", 5, id="retry-after-date"),
+        pytest.param("Sat, 26 Dec 2026 16:59:55 GMT", 1, id="retry-after-past-date"),
         pytest.param(" \tSat, 26 Dec 2026 17:00:05 GMT \t", 5, id="retry-after-date-whitespace"),
     ],
 )
+@pytest.mark.parametrize("status", [429, 503])
 def test_rate_limit_retries(
-    monkeypatch: pytest.MonkeyPatch, retry_after: str | None, expected_delay: int
+    monkeypatch: pytest.MonkeyPatch, status: int, retry_after: str | None, expected_delay: int
 ) -> None:
-    """Retry rate limits using the server delay or exponential backoff."""
+    """Retry rate limits and unavailable services using the indicated delay or backoff."""
     response = BytesIO(b"ok")
-    error = http_error(429, retry_after)
+    error = http_error(status, retry_after)
     close = MagicMock()
     monkeypatch.setattr(error, "close", close)
     urlopen = MagicMock(side_effect=[error, response])
@@ -388,11 +391,18 @@ def test_forbidden_responses_not_retried_without_safe_delay(
 @pytest.mark.parametrize(
     ("errors", "expected_sleeps"),
     [
-        pytest.param([http_error(503)], [], id="other-http-error"),
+        pytest.param([http_error(500)], [], id="other-http-error"),
         pytest.param([http_error(429, "61")], [], id="retry-after-exceeds-limit"),
+        pytest.param([http_error(503, "61")], [], id="service-retry-after-exceeds-limit"),
         pytest.param([http_error(429) for _ in range(4)], [1, 2, 4], id="retry-exhausted"),
         pytest.param(
-            [http_error(403, "1") for _ in range(4)], [1, 1, 1], id="forbidden-retry-exhausted"
+            [http_error(503) for _ in range(4)], [1, 2, 4], id="service-retry-exhausted"
+        ),
+        pytest.param(
+            [http_error(403, "1") for _ in range(4)], [1, 2, 4], id="forbidden-retry-exhausted"
+        ),
+        pytest.param(
+            [http_error(503, "0") for _ in range(4)], [1, 2, 4], id="service-zero-retry-exhausted"
         ),
     ],
 )
