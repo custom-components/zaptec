@@ -167,6 +167,14 @@ HA requires [95% coverage](https://developers.home-assistant.io/docs/core/integr
 for all core integration modules, and while HACS doesn't have the same
 requirements, reaching this level is still a goal for this integration.
 
+## Checking Home Assistant requirement constraints
+
+Run `python3 scripts/check_requirements.py --minimum-ha-version` to check
+released Home Assistant constraints down to the minimum version in `hacs.json`.
+Add `--suggest-lower-minimum` to also search older fetched releases for a
+potentially lower minimum. This optional search makes additional network requests.
+The minimum-version check fetches at most three pages of Home Assistant tags.
+
 # Zaptec model and behaviors
 
 This section describes various behaviors of the Zaptec API that might have an

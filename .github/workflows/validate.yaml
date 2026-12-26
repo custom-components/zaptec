@@ -71,8 +71,9 @@ jobs:
             requirement_files:
               - 'custom_components/zaptec/manifest.json'
               - 'hacs.json'
+              - 'scripts/check_requirements.py'
 
-      - name: Check minimum HA version if manifest.json or hacs.json changed
+      - name: Check minimum HA version if requirements or checker changed
         if: steps.changes.outputs.requirement_files == 'true'
         run: |
           cd ${{ github.workspace }}

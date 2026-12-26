@@ -1,0 +1,247 @@
+"""Tests for Home Assistant requirement validation."""
+
+from datetime import UTC, datetime
+from email.message import Message
+from io import BytesIO
+import json
+from unittest.mock import MagicMock, call
+from urllib.error import HTTPError
+
+from packaging.requirements import Requirement
+from packaging.version import Version
+import pytest
+
+from scripts import check_requirements
+
+
+def test_tags_are_sorted_as_versions(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep stable releases in numerical rather than alphabetical order."""
+    pages = [
+        [{"name": name} for name in ("2026.9.4", "2026.12.0", "2026.12.0b1", "invalid")],
+        [{"name": "2026.10.0"}, {"name": "2030.1.0"}],
+        [],
+    ]
+    open_url = MagicMock(side_effect=[BytesIO(json.dumps(page).encode()) for page in pages])
+    monkeypatch.setattr(check_requirements, "open_url", open_url)
+
+    assert check_requirements.get_ha_tags() == [
+        "2030.1.0",
+        "2026.12.0",
+        "2026.10.0",
+        "2026.9.4",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("suggest_lower", "expected_versions"),
+    [
+        pytest.param(False, ["2026.12.0", "2026.10.0", "2026.9.0"], id="minimum-boundary"),
+        pytest.param(
+            True, ["2026.12.0", "2026.10.0", "2026.9.0", "2026.8.0"], id="older-optional"
+        ),
+    ],
+)
+def test_check_minimum_release_boundary(
+    monkeypatch: pytest.MonkeyPatch, suggest_lower: bool, expected_versions: list[str]
+) -> None:
+    """Check all supported releases and only search older releases on request."""
+    monkeypatch.setattr(
+        check_requirements,
+        "get_ha_tags",
+        lambda: ["2026.12.0", "2026.10.0", "2026.9.0", "2026.8.0"],
+    )
+    load_constraints = MagicMock(return_value={})
+    monkeypatch.setattr(check_requirements, "load_relevant_constraints", load_constraints)
+
+    assert (
+        check_requirements.check_minimum_ha_version([], Version("2026.9.0"), suggest_lower) == 0
+    )
+    assert load_constraints.call_args_list == [
+        call(check_requirements.get_constraints_url(version), []) for version in expected_versions
+    ]
+
+
+def test_missing_minimum_fails_before_fetching_constraints(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Do not report success when the minimum tag is absent."""
+    monkeypatch.setattr(check_requirements, "get_ha_tags", lambda: ["2026.12.0"])
+    load_constraints = MagicMock()
+    monkeypatch.setattr(check_requirements, "load_relevant_constraints", load_constraints)
+
+    assert check_requirements.check_minimum_ha_version([], Version("2026.9.0")) == 1
+    assert "2026.9.0 not found" in capsys.readouterr().err
+    load_constraints.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("suggest_lower", "incompatible_release", "expected_result"),
+    [
+        pytest.param(False, "2026.10.0", 1, id="incompatible-intermediate"),
+        pytest.param(False, "2026.9.0", 1, id="incompatible-minimum"),
+        pytest.param(True, "2026.8.0", 0, id="incompatible-older-release"),
+    ],
+)
+def test_incompatible_releases(
+    monkeypatch: pytest.MonkeyPatch,
+    suggest_lower: bool,
+    incompatible_release: str,
+    expected_result: int,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Fail for any incompatible supported release, but advise for older ones."""
+    monkeypatch.setattr(
+        check_requirements, "get_ha_tags", lambda: ["2026.10.0", "2026.9.0", "2026.8.0"]
+    )
+    constraints = {
+        check_requirements.get_constraints_url(incompatible_release): {
+            "example": Requirement("example<1")
+        }
+    }
+    monkeypatch.setattr(
+        check_requirements,
+        "load_relevant_constraints",
+        lambda url, _reqs: constraints.get(url, {}),
+    )
+    monkeypatch.setattr(
+        check_requirements, "get_pypi_versions_for_package", lambda _package: [Version("2")]
+    )
+
+    assert (
+        check_requirements.check_minimum_ha_version(
+            [Requirement("example>=2")], Version("2026.9.0"), suggest_lower
+        )
+        == expected_result
+    )
+    assert "consider relaxing" not in capsys.readouterr().out
+
+
+def test_suggest_lower_when_all_checked_releases_are_compatible(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Suggest the oldest checked release if no incompatibility is found."""
+    monkeypatch.setattr(check_requirements, "get_ha_tags", lambda: ["2026.9.0", "2026.8.0"])
+    monkeypatch.setattr(
+        check_requirements, "load_relevant_constraints", MagicMock(return_value={})
+    )
+
+    assert (
+        check_requirements.check_minimum_ha_version([], Version("2026.9.0"), suggest_lower=True)
+        == 0
+    )
+    assert "oldest checked version was 2026.8.0, consider relaxing" in capsys.readouterr().out
+
+
+def test_suggest_lower_when_older_release_is_incompatible(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Suggest the last consecutive compatible release below the minimum."""
+    monkeypatch.setattr(
+        check_requirements, "get_ha_tags", lambda: ["2026.9.0", "2026.8.0", "2026.7.0"]
+    )
+    constraints = {
+        check_requirements.get_constraints_url("2026.7.0"): {"example": Requirement("example<1")}
+    }
+    monkeypatch.setattr(
+        check_requirements,
+        "load_relevant_constraints",
+        lambda url, _reqs: constraints.get(url, {}),
+    )
+    monkeypatch.setattr(
+        check_requirements, "get_pypi_versions_for_package", lambda _package: [Version("2")]
+    )
+
+    assert (
+        check_requirements.check_minimum_ha_version(
+            [Requirement("example>=2")], Version("2026.9.0"), suggest_lower=True
+        )
+        == 0
+    )
+    assert (
+        "2026.8.0, minimum in hacs.json is 2026.9.0, consider relaxing" in capsys.readouterr().out
+    )
+
+
+def test_versions_are_fetched_for_new_constraints(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Cache package versions separately as constraints change between releases."""
+    monkeypatch.setattr(check_requirements, "get_ha_tags", lambda: ["2026.10.0", "2026.9.0"])
+    monkeypatch.setattr(
+        check_requirements,
+        "load_relevant_constraints",
+        MagicMock(
+            side_effect=[
+                {"first": Requirement("first>=1")},
+                {"first": Requirement("first>=1"), "second": Requirement("second>=1")},
+            ]
+        ),
+    )
+    get_versions = MagicMock(return_value=[Version("1")])
+    monkeypatch.setattr(check_requirements, "get_pypi_versions_for_package", get_versions)
+
+    assert (
+        check_requirements.check_minimum_ha_version(
+            [Requirement("first>=1"), Requirement("second>=1")], Version("2026.9.0")
+        )
+        == 0
+    )
+    assert get_versions.call_args_list == [call("first"), call("second")]
+
+
+def http_error(status: int, retry_after: str | None = None) -> HTTPError:
+    """Create an HTTP error with optional retry instructions."""
+    headers = Message()
+    if retry_after is not None:
+        headers["Retry-After"] = retry_after
+    return HTTPError("https://example.com", status, "error", headers, None)
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "expected_delay"),
+    [
+        pytest.param(None, 1, id="exponential-backoff"),
+        pytest.param("3", 3, id="retry-after-seconds"),
+        pytest.param("invalid", 1, id="invalid-header"),
+        pytest.param("Sat, 26 Dec 2026 17:00:05 GMT", 5, id="retry-after-date"),
+    ],
+)
+def test_rate_limit_retries(
+    monkeypatch: pytest.MonkeyPatch, retry_after: str | None, expected_delay: int
+) -> None:
+    """Retry rate limits using the server delay or exponential backoff."""
+    response = BytesIO(b"ok")
+    urlopen = MagicMock(side_effect=[http_error(429, retry_after), response])
+    sleep = MagicMock()
+    clock = MagicMock(wraps=datetime)
+    clock.now.return_value = datetime(2026, 12, 26, 17, tzinfo=UTC)
+    monkeypatch.setattr(check_requirements.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(check_requirements.time, "sleep", sleep)
+    monkeypatch.setattr(check_requirements, "datetime", clock)
+
+    assert check_requirements.open_url("https://example.com") is response
+    assert urlopen.call_args_list == [call("https://example.com"), call("https://example.com")]
+    sleep.assert_called_once_with(expected_delay)
+
+
+@pytest.mark.parametrize(
+    ("errors", "expected_sleeps"),
+    [
+        pytest.param([http_error(503)], [], id="other-http-error"),
+        pytest.param([http_error(429, "61")], [], id="retry-after-exceeds-limit"),
+        pytest.param([http_error(429) for _ in range(4)], [1, 2, 4], id="retry-exhausted"),
+    ],
+)
+def test_request_failures_are_not_hidden(
+    monkeypatch: pytest.MonkeyPatch, errors: list[HTTPError], expected_sleeps: list[int]
+) -> None:
+    """Propagate HTTP failures without exceeding retry or delay limits."""
+    urlopen = MagicMock(side_effect=errors)
+    sleep = MagicMock()
+    monkeypatch.setattr(check_requirements.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(check_requirements.time, "sleep", sleep)
+
+    with pytest.raises(HTTPError) as exc_info:
+        check_requirements.open_url("https://example.com")
+
+    assert exc_info.value is errors[-1]
+    assert sleep.call_args_list == [call(delay) for delay in expected_sleeps]
+    assert urlopen.call_count == len(errors)
