@@ -31,18 +31,21 @@ OLDER_TAG_PAGES = 2
 
 
 def open_url(url: str) -> addinfourl:
-    """Open a URL, retrying rate-limited requests within a bounded delay."""
+    """Open a URL, retrying rate limits and service unavailability within a bounded delay."""
     for attempt in range(MAX_REQUEST_ATTEMPTS):
         try:
             return urllib.request.urlopen(url)  # noqa: S310
         except urllib.error.HTTPError as error:
             remaining = error.headers.get("X-RateLimit-Remaining", "").strip(" \t")
             retry_after_header = error.headers.get("Retry-After")
-            rate_limited = error.code == HTTPStatus.TOO_MANY_REQUESTS or (
+            retryable = error.code in (
+                HTTPStatus.TOO_MANY_REQUESTS,
+                HTTPStatus.SERVICE_UNAVAILABLE,
+            ) or (
                 error.code == HTTPStatus.FORBIDDEN
                 and (retry_after_header is not None or remaining == "0")
             )
-            if not rate_limited or attempt == MAX_REQUEST_ATTEMPTS - 1:
+            if not retryable or attempt == MAX_REQUEST_ATTEMPTS - 1:
                 raise
 
             delay: float = 2**attempt
@@ -50,11 +53,11 @@ def open_url(url: str) -> addinfourl:
             if retry_after:
                 if retry_after.isascii() and retry_after.isdigit():
                     with suppress(ValueError):
-                        delay = int(retry_after)
+                        delay = max(delay, int(retry_after))
                 else:
                     try:
                         retry_at = parsedate_to_datetime(retry_after)
-                        delay = max(0, (retry_at - datetime.now(UTC)).total_seconds())
+                        delay = max(delay, (retry_at - datetime.now(UTC)).total_seconds())
                     except (TypeError, ValueError, OverflowError):
                         pass
             if remaining == "0":
@@ -70,7 +73,7 @@ def open_url(url: str) -> addinfourl:
             if delay > MAX_RETRY_DELAY:
                 raise
             error.close()
-            print(f"Rate limited fetching {url}; retrying in {delay:g}s", file=sys.stderr)
+            print(f"HTTP {error.code} fetching {url}; retrying in {delay:g}s", file=sys.stderr)
             time.sleep(delay)
 
     raise AssertionError("unreachable")
