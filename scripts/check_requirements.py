@@ -2,6 +2,7 @@
 """Script for checking requirements wrt HA."""
 
 import argparse
+from contextlib import suppress
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from http import HTTPStatus
@@ -26,6 +27,7 @@ MAX_REQUEST_ATTEMPTS = 4
 MAX_RETRY_DELAY = 60
 CALENDAR_RELEASE_PARTS = 3
 FIRST_CALENDAR_VERSION_YEAR = 2000
+OLDER_TAG_PAGES = 2
 
 
 def open_url(url: str) -> addinfourl:
@@ -38,10 +40,11 @@ def open_url(url: str) -> addinfourl:
                 raise
 
             delay: float = 2**attempt
-            retry_after = error.headers.get("Retry-After")
+            retry_after = error.headers.get("Retry-After", "").strip(" \t")
             if retry_after:
-                if retry_after.isdigit():
-                    delay = int(retry_after)
+                if retry_after.isascii() and retry_after.isdigit():
+                    with suppress(ValueError):
+                        delay = int(retry_after)
                 else:
                     try:
                         retry_at = parsedate_to_datetime(retry_after)
@@ -133,32 +136,31 @@ def check_compatibility(
     return errors
 
 
-def get_ha_tags() -> list[str]:
-    tags = []
+def get_ha_tags(minimum: Version, suggest_lower: bool = False) -> list[str]:
+    versions: list[str] = []
     page = 1
-    last_page = 3
-    while page <= last_page:
+    last_page: int | None = None
+    while last_page is None or page <= last_page:
         url = f"{HA_RELEASES_URL}?per_page=100&page={page}"
         with open_url(url) as resp:
             data = json.load(resp)
         if not data:
             break
-        tags.extend(data)
+        for tag in data:
+            name: str = tag["name"]
+            try:
+                version = Version(name)
+            except InvalidVersion:
+                continue
+            if (
+                len(version.release) == CALENDAR_RELEASE_PARTS
+                and version.release[0] >= FIRST_CALENDAR_VERSION_YEAR
+                and not (version.is_prerelease or version.is_devrelease or version.is_postrelease)
+            ):
+                versions.append(name)
+                if version == minimum and last_page is None:
+                    last_page = page + (OLDER_TAG_PAGES if suggest_lower else 0)
         page += 1
-
-    versions: list[str] = []
-    for tag in tags:
-        name: str = tag["name"]
-        try:
-            version = Version(name)
-        except InvalidVersion:
-            continue
-        if (
-            len(version.release) == CALENDAR_RELEASE_PARTS
-            and version.release[0] >= FIRST_CALENDAR_VERSION_YEAR
-            and not (version.is_prerelease or version.is_devrelease or version.is_postrelease)
-        ):
-            versions.append(name)
 
     return sorted(versions, key=Version, reverse=True)
 
@@ -171,7 +173,7 @@ def check_minimum_ha_version(
     requirements: list[Requirement], minimum: Version, suggest_lower: bool = False
 ) -> int:
     """Check all discovered releases through the minimum, optionally going further."""
-    versions = get_ha_tags()
+    versions = get_ha_tags(minimum, suggest_lower)
     if not any(Version(version) == minimum for version in versions):
         print(
             f"Minimum Home Assistant version {minimum} not found in the fetched tags.",

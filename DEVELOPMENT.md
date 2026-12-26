@@ -173,7 +173,8 @@ Run `python3 scripts/check_requirements.py --minimum-ha-version` to check
 released Home Assistant constraints down to the minimum version in `hacs.json`.
 Add `--suggest-lower-minimum` to also search older fetched releases for a
 potentially lower minimum. This optional search makes additional network requests.
-The minimum-version check fetches at most three pages of Home Assistant tags.
+The minimum-version check fetches tags until it finds the minimum or runs out of
+tags; the optional search fetches up to two additional pages.
 
 # Zaptec model and behaviors
 
