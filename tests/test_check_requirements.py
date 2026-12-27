@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from email.message import Message
 from io import BytesIO
 import json
+import sys
 from unittest.mock import MagicMock, call
 from urllib.error import HTTPError
 
@@ -15,6 +16,98 @@ from scripts import check_requirements
 
 RATE_LIMIT_NOW = datetime(2026, 12, 26, 17, tzinfo=UTC)
 RATE_LIMIT_TIMESTAMP = int(RATE_LIMIT_NOW.timestamp())
+
+
+@pytest.mark.parametrize(
+    ("manifest_requirement", "expected"),
+    [
+        pytest.param("pyzaptec==1", ["pyzaptec==1", "runtime>=2"], id="runtime-only"),
+        pytest.param(
+            "pyzaptec[feature]==1",
+            ["pyzaptec[feature]==1", "runtime>=2", 'optional; extra == "feature"'],
+            id="requested-extra",
+        ),
+    ],
+)
+def test_load_installed_pyzaptec_requirements(
+    monkeypatch: pytest.MonkeyPatch, manifest_requirement: str, expected: list[str]
+) -> None:
+    """Use installed distribution metadata and honor extras and environment markers."""
+    monkeypatch.setattr(
+        check_requirements,
+        "load_manifest_requirements",
+        lambda: [Requirement(manifest_requirement)],
+    )
+    installed = MagicMock(
+        version="1",
+        requires=[
+            "runtime>=2",
+            'optional; extra == "feature"',
+            'development; extra == "dev"',
+            'unsupported; python_version < "3"',
+        ],
+    )
+    get_distribution = MagicMock(return_value=installed)
+    monkeypatch.setattr(check_requirements, "distribution", get_distribution)
+
+    requirements = check_requirements.load_requirements()
+
+    assert requirements == [Requirement(requirement) for requirement in expected]
+    get_distribution.assert_called_once_with("pyzaptec")
+
+
+def test_combined_requirements_use_normalized_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Require one version to satisfy both manifest and library dependencies."""
+    monkeypatch.setattr(
+        check_requirements,
+        "open_url",
+        lambda _url: BytesIO(b"example-package>=1,<4\n"),
+    )
+    requirements = [Requirement("Example_Package<2"), Requirement("example.package>=2")]
+    constraints = check_requirements.load_relevant_constraints(
+        "https://example.com", requirements
+    )
+
+    assert list(constraints) == ["example-package"]
+    assert check_requirements.check_compatibility(
+        requirements, constraints, {"example-package": [Version("1"), Version("2")]}
+    ) == ["example-package cannot be satisfied because <2, >=2 and <4,>=1 are mutually exclusive"]
+
+
+def test_pyzaptec_dependency_incompatible_with_minimum(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Reject an HA release whose constraint excludes an installed library dependency."""
+    monkeypatch.setattr(
+        check_requirements,
+        "load_manifest_requirements",
+        lambda: [Requirement("pyzaptec==1")],
+    )
+    monkeypatch.setattr(
+        check_requirements,
+        "distribution",
+        lambda _name: MagicMock(version="1", requires=["library>=2"]),
+    )
+    monkeypatch.setattr(
+        check_requirements, "get_ha_tags", lambda _minimum, _suggest_lower: ["2026.9.0"]
+    )
+    monkeypatch.setattr(
+        check_requirements,
+        "load_relevant_constraints",
+        lambda _url, _reqs: {"library": Requirement("library<2")},
+    )
+    monkeypatch.setattr(
+        check_requirements,
+        "get_pypi_versions_for_package",
+        lambda _package: [Version("1"), Version("2")],
+    )
+
+    assert (
+        check_requirements.check_minimum_ha_version(
+            check_requirements.load_requirements(), Version("2026.9.0")
+        )
+        == 1
+    )
 
 
 def test_tags_are_sorted_as_versions(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -173,6 +266,142 @@ def test_incompatible_releases(
         == expected_result
     )
     assert "consider relaxing" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    (
+        "continue_on_error",
+        "incompatible_releases",
+        "expected_checked",
+        "expected_result",
+        "expected_message",
+        "unexpected_message",
+    ),
+    [
+        pytest.param(
+            False,
+            ["2026.10.0"],
+            ["2026.10.0"],
+            1,
+            "within the supported range",
+            "consider relaxing",
+            id="default-stops-at-supported",
+        ),
+        pytest.param(
+            True,
+            ["2026.10.0", "2026.9.0", "2026.7.0"],
+            ["2026.10.0", "2026.9.0", "2026.8.0", "2026.7.0", "2026.6.0"],
+            1,
+            "within the supported range",
+            "consider relaxing",
+            id="continue-after-supported-errors",
+        ),
+        pytest.param(
+            False,
+            ["2026.7.0"],
+            ["2026.10.0", "2026.9.0", "2026.8.0", "2026.7.0"],
+            0,
+            "Oldest consecutively compatible version found was 2026.8.0",
+            "oldest checked version was 2026.6.0",
+            id="default-stops-at-older",
+        ),
+        pytest.param(
+            True,
+            ["2026.7.0"],
+            ["2026.10.0", "2026.9.0", "2026.8.0", "2026.7.0", "2026.6.0"],
+            0,
+            "Oldest consecutively compatible version found was 2026.8.0",
+            "oldest checked version was 2026.6.0",
+            id="continue-after-older-error",
+        ),
+    ],
+)
+def test_continue_through_releases(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    continue_on_error: bool,
+    incompatible_releases: list[str],
+    expected_checked: list[str],
+    expected_result: int,
+    expected_message: str,
+    unexpected_message: str,
+) -> None:
+    """Keep the original compatibility boundary while optionally checking later releases."""
+    versions = ["2026.10.0", "2026.9.0", "2026.8.0", "2026.7.0", "2026.6.0"]
+    monkeypatch.setattr(check_requirements, "get_ha_tags", lambda _minimum, _lower: versions)
+    incompatible_urls = {
+        check_requirements.get_constraints_url(version) for version in incompatible_releases
+    }
+    load_constraints = MagicMock(
+        side_effect=lambda url, _reqs: (
+            {"example": Requirement("example<1")} if url in incompatible_urls else {}
+        )
+    )
+    monkeypatch.setattr(check_requirements, "load_relevant_constraints", load_constraints)
+    monkeypatch.setattr(
+        check_requirements, "get_pypi_versions_for_package", lambda _package: [Version("2")]
+    )
+    requirements = [Requirement("example>=2")]
+
+    assert (
+        check_requirements.check_minimum_ha_version(
+            requirements,
+            Version("2026.9.0"),
+            suggest_lower=True,
+            continue_on_error=continue_on_error,
+        )
+        == expected_result
+    )
+    assert load_constraints.call_args_list == [
+        call(check_requirements.get_constraints_url(version), requirements)
+        for version in expected_checked
+    ]
+    output = capsys.readouterr().out
+    for version in set(incompatible_releases) & set(expected_checked):
+        assert f"Found incompatibilities with HA version {version}" in output
+    assert "All checked releases" not in output
+    assert expected_message in output
+    assert unexpected_message not in output
+
+
+@pytest.mark.parametrize(
+    ("option", "minimum_result", "expected_calls"),
+    [
+        pytest.param([], 0, [], id="default-stops-after-dev"),
+        pytest.param(
+            ["-c"],
+            0,
+            [call([], Version("2026.9.0"), suggest_lower=False, continue_on_error=True)],
+            id="short-option",
+        ),
+        pytest.param(
+            ["--continue"],
+            1,
+            [call([], Version("2026.9.0"), suggest_lower=False, continue_on_error=True)],
+            id="long-option",
+        ),
+    ],
+)
+def test_continue_after_dev_incompatibility(
+    monkeypatch: pytest.MonkeyPatch,
+    option: list[str],
+    minimum_result: int,
+    expected_calls: list[object],
+) -> None:
+    """The CLI checks releases after dev failures only with the continue option."""
+    monkeypatch.setattr(sys, "argv", ["check_requirements.py", *option])
+    monkeypatch.setattr(check_requirements, "load_requirements", list)
+    monkeypatch.setattr(check_requirements, "load_relevant_constraints", lambda _url, _reqs: {})
+    monkeypatch.setattr(check_requirements, "get_pypi_versions", lambda _packages: {})
+    monkeypatch.setattr(check_requirements, "check_compatibility", lambda *_args: ["failure"])
+    monkeypatch.setattr(
+        check_requirements, "load_minimum_ha_version", lambda: Version("2026.9.0")
+    )
+    check_minimum = MagicMock(return_value=minimum_result)
+    monkeypatch.setattr(check_requirements, "check_minimum_ha_version", check_minimum)
+
+    assert check_requirements.main() == 1
+    assert check_minimum.call_args_list == expected_calls
 
 
 def test_suggest_lower_when_all_checked_releases_are_compatible(

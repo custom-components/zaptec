@@ -213,10 +213,19 @@ requirements, reaching this level is still a goal for this integration.
 
 ## Checking Home Assistant requirement constraints
 
+Activate the project's virtual environment first. The checker uses manifest
+requirements and direct dependencies of the installed pyzaptec (including
+editable installs and manifest extras), evaluating markers in that environment.
+It prints the installed version, which should match the release being checked.
+Transitive (recursive) dependencies are not checked.
+
 Run `python3 scripts/check_requirements.py --minimum-ha-version` to check
 released Home Assistant constraints down to the minimum version in `hacs.json`.
 Add `--suggest-lower-minimum` to also search older fetched releases for a
 potentially lower minimum. This optional search makes additional network requests.
+Add `--continue` (or `-c`) to check all selected releases even after
+incompatibilities are found. Incompatibilities in the dev branch or supported
+release range still produce a nonzero exit status.
 The minimum-version check fetches tags until it finds the minimum or runs out of
 tags; the optional search fetches up to two additional pages.
 Rate-limited requests and HTTP 503 responses use exponential backoff and honor

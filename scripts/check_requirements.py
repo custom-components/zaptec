@@ -1,11 +1,22 @@
 #!/usr/bin/env python
-"""Script for checking requirements wrt HA."""
+"""Check integration and installed pyzaptec dependencies against Home Assistant.
+
+Run with the project's virtual environment active. By default, check the HA dev
+branch and every release down to the minimum in hacs.json. Use --current-ha-dev
+or --minimum-ha-version to select a check, and --suggest-lower-minimum to search
+older releases. Requirements come from manifest.json and installed pyzaptec
+distribution metadata, including editable installs; markers use this Python
+environment and the extras requested by the manifest. The script compares direct
+requirements with HA's published constraints using available PyPI versions.
+Use --continue or -c to check all selected releases despite incompatibilities.
+"""
 
 import argparse
 from contextlib import suppress
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from http import HTTPStatus
+from importlib.metadata import distribution
 import json
 from pathlib import Path
 import sys
@@ -15,6 +26,7 @@ import urllib.request
 from urllib.response import addinfourl
 
 from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,6 +98,29 @@ def load_manifest_requirements() -> list[Requirement]:
         return [Requirement(req) for req in reqs]
 
 
+def load_requirements() -> list[Requirement]:
+    """Include the installed pyzaptec's active direct dependencies."""
+    manifest_requirements = load_manifest_requirements()
+    requirements = [
+        req for req in manifest_requirements if req.marker is None or req.marker.evaluate()
+    ]
+    extras = {
+        extra
+        for req in requirements
+        if canonicalize_name(req.name) == "pyzaptec"
+        for extra in req.extras
+    }
+    pyzaptec = distribution("pyzaptec")
+    print(f"Using installed pyzaptec {pyzaptec.version}")
+    for raw_requirement in pyzaptec.requires or []:
+        req = Requirement(raw_requirement)
+        if req.marker is None or any(
+            req.marker.evaluate({"extra": extra}) for extra in ("", *extras)
+        ):
+            requirements.append(req)
+    return requirements
+
+
 def load_minimum_ha_version() -> Version:
     with HACS.open() as f:
         hacs = json.load(f)
@@ -93,7 +128,7 @@ def load_minimum_ha_version() -> Version:
 
 
 def load_relevant_constraints(url: str, reqs: list[Requirement]) -> dict[str, Requirement]:
-    names = [req.name for req in reqs]
+    names = {canonicalize_name(req.name) for req in reqs}
     constraints: dict[str, Requirement] = {}
     with open_url(url) as response:
         for raw_line in response:
@@ -102,8 +137,9 @@ def load_relevant_constraints(url: str, reqs: list[Requirement]) -> dict[str, Re
                 continue
 
             constraint = Requirement(line)
-            if constraint.name in names:
-                constraints[constraint.name] = constraint
+            name = canonicalize_name(constraint.name)
+            if name in names:
+                constraints[name] = constraint
     return constraints
 
 
@@ -135,20 +171,25 @@ def check_compatibility(
     pypi_lib: dict[str, list[Version]],
 ) -> list[str]:
     errors: list[str] = []
-    for req in requirements:
-        if req.name not in constraints:
-            print(f"No constraints on {req.name}")
+    names = {canonicalize_name(req.name) for req in requirements}
+    for name in sorted(names):
+        matching = [req for req in requirements if canonicalize_name(req.name) == name]
+        if name not in constraints:
+            print(f"No constraints on {name}")
             continue
 
-        constraint = constraints[req.name]
-        versions = pypi_lib[req.name]
+        constraint = constraints[name]
+        versions = pypi_lib[name]
         valid_versions_ha = list(constraint.specifier.filter(versions))
-        valid_versions = list(req.specifier.filter(valid_versions_ha))
+        valid_versions = valid_versions_ha
+        for req in matching:
+            valid_versions = list(req.specifier.filter(valid_versions))
         if valid_versions:
-            print(f"{req.name} is satisfied by {valid_versions}")
+            print(f"{name} is satisfied by {valid_versions}")
         else:
+            specifiers = ", ".join(str(req.specifier) for req in matching)
             errors.append(
-                f"{req.name} cannot be satisfied because {req.specifier} and "
+                f"{name} cannot be satisfied because {specifiers} and "
                 f"{constraint.specifier} are mutually exclusive"
             )
 
@@ -189,7 +230,10 @@ def get_constraints_url(version: str = "") -> str:
 
 
 def check_minimum_ha_version(
-    requirements: list[Requirement], minimum: Version, suggest_lower: bool = False
+    requirements: list[Requirement],
+    minimum: Version,
+    suggest_lower: bool = False,
+    continue_on_error: bool = False,
 ) -> int:
     """Check all discovered releases through the minimum, optionally going further."""
     versions = get_ha_tags(minimum, suggest_lower)
@@ -205,6 +249,8 @@ def check_minimum_ha_version(
     print(f"Checking HA tags: {versions}")
     pypi_versions: dict[str, list[Version]] = {}
     last_working = None
+    failed = False
+    older_incompatibility_found = False
     for ha_version in versions:
         print(f"\nChecking HA version {ha_version}")
         constraints = load_relevant_constraints(get_constraints_url(ha_version), requirements)
@@ -221,19 +267,35 @@ def check_minimum_ha_version(
                 print(
                     f"Home Assistant {ha_version} is within the supported range; update the requirements or minimum."
                 )
-                return 1
-            if last_working is None:
-                raise RuntimeError("Encountered an older release before checking the minimum")
-            if Version(last_working) < minimum:
-                print(
-                    f"Oldest consecutively compatible version found was {last_working}, "
-                    f"minimum in hacs.json is {minimum}, consider relaxing ha requirement."
-                )
+                failed = True
+                if not continue_on_error:
+                    return 1
             else:
-                print("Oldest consecutively compatible version matches the minimum in hacs.json.")
-            return 0
-        last_working = ha_version
+                if not older_incompatibility_found and not failed:
+                    if last_working is None:
+                        raise RuntimeError(
+                            "Encountered an older release before checking the minimum"
+                        )
+                    if Version(last_working) < minimum:
+                        print(
+                            f"Oldest consecutively compatible version found was {last_working}, "
+                            f"minimum in hacs.json is {minimum}, consider relaxing ha requirement."
+                        )
+                    else:
+                        print(
+                            "Oldest consecutively compatible version matches the minimum in hacs.json."
+                        )
+                older_incompatibility_found = True
+                if not continue_on_error:
+                    return int(failed)
+            continue
+        if not failed and not older_incompatibility_found:
+            last_working = ha_version
 
+    if failed:
+        return 1
+    if older_incompatibility_found:
+        return 0
     if suggest_lower and last_working is not None and Version(last_working) < minimum:
         print(
             f"No incompatibilities found; oldest checked version was {last_working}, "
@@ -244,10 +306,18 @@ def check_minimum_ha_version(
     return 0
 
 
-if __name__ == "__main__":
+def main() -> int:
+    """Run the selected checks and return a failure status on incompatibility."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--current-ha-dev", action="store_true")
     parser.add_argument("--minimum-ha-version", action="store_true")
+    parser.add_argument(
+        "-c",
+        "--continue",
+        dest="continue_on_error",
+        action="store_true",
+        help="Continue checking all selected releases after incompatibilities",
+    )
     parser.add_argument(
         "--suggest-lower-minimum",
         action="store_true",
@@ -262,10 +332,11 @@ if __name__ == "__main__":
         args.current_ha_dev = True
         args.minimum_ha_version = True
 
-    requirements = load_manifest_requirements()
+    requirements = load_requirements()
+    failed = False
 
     if args.current_ha_dev:
-        print("Checking manifest.json requirements against current dev branch of HA\n")
+        print("Checking integration and pyzaptec requirements against current HA dev\n")
         constraints = load_relevant_constraints(get_constraints_url(), requirements)
         pypi_versions = get_pypi_versions(list(constraints.keys()))
         errors = check_compatibility(requirements, constraints, pypi_versions)
@@ -274,14 +345,23 @@ if __name__ == "__main__":
             print("Found incompatibilities with current HA dev:")
             for e in errors:
                 print(" -", e)
-            sys.exit(1)
+            failed = True
+            if not args.continue_on_error:
+                return 1
         else:
             print("All requirements are compatible with Home Assistant constraints.\n")
 
     if args.minimum_ha_version:
-        print("Checking manifest.json requirements against the minimum HA version in hacs.json\n")
-        sys.exit(
-            check_minimum_ha_version(
-                requirements, load_minimum_ha_version(), args.suggest_lower_minimum
-            )
+        print("Checking integration and pyzaptec requirements through the minimum HA version\n")
+        minimum_result = check_minimum_ha_version(
+            requirements,
+            load_minimum_ha_version(),
+            suggest_lower=args.suggest_lower_minimum,
+            continue_on_error=args.continue_on_error,
         )
+        failed = failed or bool(minimum_result)
+    return int(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
