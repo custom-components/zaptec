@@ -11,8 +11,11 @@
   "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/custom-components/zaptec/issues",
+  "loggers": [
+    "pyzaptec"
+  ],
   "requirements": [
-    "pyzaptec==0.8.9.post2"
+    "pyzaptec==0.8.9.post3"
   ],
   "version": "0.8.9"
 }
