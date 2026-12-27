@@ -3,22 +3,36 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Collection, Iterable
+from collections.abc import Awaitable, Callable, Collection, Iterable
 import contextlib
 from copy import copy
 from dataclasses import dataclass
 import logging
+import random
+import ssl
+import time
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.entity import DeviceInfo, EntityDescription
 from homeassistant.util.ssl import get_default_context
+from pyzaptec import STREAM_TRANSIENT_ERRORS, Charger, Installation, Zaptec, ZaptecBase
 
-from .const import DOMAIN, KEYS_TO_SKIP_ENTITY_AVAILABILITY_CHECK, MANUFACTURER
+from .const import (
+    DOMAIN,
+    KEYS_TO_SKIP_ENTITY_AVAILABILITY_CHECK,
+    MANUFACTURER,
+    STREAM_POLL_TRIGGER_OBSERVATIONS,
+    STREAM_RECONNECT_FACTOR,
+    STREAM_RECONNECT_INIT_DELAY,
+    STREAM_RECONNECT_JITTER,
+    STREAM_RECONNECT_MAX_DELAY,
+    STREAM_RECONNECT_STABLE_TIME,
+)
 from .coordinator import ZaptecUpdateCoordinator
 from .entity import KeyUnavailableError, ZaptecBaseEntity
-from .zaptec import Charger, Installation, Zaptec, ZaptecBase
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,6 +44,65 @@ class ZaptecEntityDescription(EntityDescription):
     """Class describing Zaptec entities."""
 
     cls: type[ZaptecBaseEntity[Any]]
+
+
+async def _stream_supervisor(
+    install: Installation,
+    cb: Callable[[dict], Awaitable[None]],
+    ssl_context: ssl.SSLContext | None,
+) -> None:
+    """Run install.stream_main(), reconnecting after a transient failure.
+
+    stream_main() returning normally means a permanent stop; raising means
+    a transient failure to retry with backoff. asyncio.CancelledError is a
+    BaseException, not an Exception, so it's never caught here -- task
+    cancellation still stops this immediately.
+    """
+    delay = STREAM_RECONNECT_INIT_DELAY
+    reconnects = 0
+    connected_at: float | None = None
+
+    def on_connect() -> None:
+        nonlocal connected_at
+        connected_at = time.monotonic()
+        if reconnects:
+            _LOGGER.info(
+                "Stream for %s connected after %s reconnect attempt(s)",
+                install.qual_id,
+                reconnects,
+            )
+
+    while True:
+        connected_at = None
+        try:
+            await install.stream_main(cb=cb, ssl_context=ssl_context, on_connect=on_connect)
+        except Exception as err:
+            # A connection that stayed up counts as recovered, so the next
+            # failure starts a fresh outage instead of continuing the last.
+            if connected_at is not None and (
+                time.monotonic() - connected_at >= STREAM_RECONNECT_STABLE_TIME
+            ):
+                delay = STREAM_RECONNECT_INIT_DELAY
+                reconnects = 0
+            unexpected = not isinstance(err, STREAM_TRANSIENT_ERRORS)
+            if reconnects:
+                _LOGGER.debug(
+                    "Stream for %s still reconnecting (%r)", install.qual_id, err, exc_info=True
+                )
+            else:
+                _LOGGER.warning(
+                    "Stream for %s disconnected (%r), reconnecting",
+                    install.qual_id,
+                    err,
+                    exc_info=unexpected,
+                )
+            reconnects += 1
+            await asyncio.sleep(delay)
+            delay = min(delay * STREAM_RECONNECT_FACTOR, STREAM_RECONNECT_MAX_DELAY)
+            delay = random.normalvariate(delay, delay * STREAM_RECONNECT_JITTER)
+            delay = min(delay, STREAM_RECONNECT_MAX_DELAY)
+        else:
+            return
 
 
 class ZaptecManager:
@@ -83,22 +156,27 @@ class ZaptecManager:
             *self.device_coordinators.values(),
         ]
 
+    def _device_fields(self, zaptec_obj: ZaptecBase) -> dict[str, Any]:
+        """Return the device fields shared by all entities of a Zaptec object."""
+        return {
+            "manufacturer": MANUFACTURER,
+            "identifiers": {(DOMAIN, zaptec_obj.id)},
+            "model": zaptec_obj.model,
+            "name": self.name_prefix + zaptec_obj.name,
+        }
+
     def create_entities_from_descriptions(
         self,
         descriptions: Iterable[ZaptecEntityDescription],
         zaptec_obj: ZaptecBase,
-        device_info: DeviceInfo,
+        via_device_id: str | None = None,
     ) -> list[ZaptecBaseEntity]:
         """Create entities from EntityDescription objects."""
 
-        # Start with the common device info and append the provided device info
-        dev_info = DeviceInfo(
-            manufacturer=MANUFACTURER,
-            identifiers={(DOMAIN, zaptec_obj.id)},
-            model=zaptec_obj.model,
-            name=self.name_prefix + zaptec_obj.name,
-        )
-        dev_info.update(device_info)
+        fields = self._device_fields(zaptec_obj)
+        if via_device_id is not None:
+            fields["via_device_id"] = via_device_id
+        dev_info = DeviceInfo(**fields)
 
         entities: list[ZaptecBaseEntity] = []
         for description in descriptions:
@@ -162,26 +240,33 @@ class ZaptecManager:
         # the listed entities for each object type
         for obj in self.zaptec.objects():
             if isinstance(obj, Installation):
-                info = DeviceInfo()
-
                 entities.extend(
                     self.create_entities_from_descriptions(
                         installation_descriptions,
                         obj,
-                        info,
                     )
                 )
 
             elif isinstance(obj, Charger):
-                info = DeviceInfo()
-                if obj.installation is not None:
-                    info["via_device"] = (DOMAIN, obj.installation.id)
+                via_device_id = None
+                if (
+                    obj.id in self.tracked_devices
+                    and obj.installation is not None
+                    and obj.installation.id in self.tracked_devices
+                ):
+                    # via_device_id needs the installation device to exist
+                    # before the charger entities are added
+                    device = dr.async_get(self.hass).async_get_or_create(
+                        config_entry_id=self.config_entry.entry_id,
+                        **self._device_fields(obj.installation),
+                    )
+                    via_device_id = device.id
 
                 entities.extend(
                     self.create_entities_from_descriptions(
                         charger_descriptions,
                         obj,
-                        info,
+                        via_device_id,
                     )
                 )
 
@@ -196,7 +281,8 @@ class ZaptecManager:
             if install.id in self.zaptec:
                 task = self.config_entry.async_create_background_task(
                     self.hass,
-                    install.stream_main(
+                    _stream_supervisor(
+                        install,
                         cb=self.stream_callback,
                         ssl_context=get_default_context(),
                     ),
@@ -227,6 +313,9 @@ class ZaptecManager:
             )
             return
         coordinator.async_update_listeners()
+
+        if str(event.get("StateId")) in STREAM_POLL_TRIGGER_OBSERVATIONS:
+            await coordinator.trigger_poll()
 
     @staticmethod
     async def first_time_setup(
@@ -269,9 +358,6 @@ class ZaptecManager:
                     # attribute-less installation is falsy - and untracked means deleted.
                     if charger.installation is not None:
                         keep.add(charger.installation.id)
-
-            if not keep:
-                _LOGGER.error("No zaptec objects will be added")
 
             # These objects will be updated by the coordinator
             tracked_devices = keep

@@ -9,19 +9,18 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-from custom_components.zaptec import _cleanup_devices, _config_entry_error
-from custom_components.zaptec.const import CONF_CHARGERS, CONF_MANUAL_SELECT, DOMAIN
-from custom_components.zaptec.entity import ZaptecBaseEntity
-from custom_components.zaptec.manager import ZaptecEntityDescription, ZaptecManager
-from custom_components.zaptec.zaptec.api import Zaptec
-from custom_components.zaptec.zaptec.exceptions import (
+from pytest_homeassistant.common import MockConfigEntry
+from pyzaptec import (
     AuthenticationError,
     RequestConnectionError,
     RequestError,
     RequestTimeoutError,
+    Zaptec,
 )
+
+from custom_components.zaptec import _cleanup_devices, _config_entry_error
+from custom_components.zaptec.const import CONF_CHARGERS, CONF_MANUAL_SELECT, DOMAIN
+from custom_components.zaptec.manager import ZaptecManager
 from tests.conftest import make_charger, make_installation, setup_integration
 
 
@@ -57,53 +56,58 @@ async def test_setup_entry_creates_manager_and_entities(
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
 
     assert isinstance(manager, ZaptecManager)
-    assert mock_config_entry.runtime_data is manager
+    assert manager.zaptec is mock_zaptec
+    assert set(manager.device_coordinators) == {"inst-mock-1", "chg-mock-1"}
     # Matches because mock_zaptec seeds "Mock Charger"/"Mock Home", which HA
     # slugifies into "mock..." entity_ids. Update if that seed naming changes.
     states = [s for s in hass.states.async_all() if s.entity_id.split(".")[1].startswith("mock")]
     assert states, "expected at least one zaptec entity to be created"
 
-    assert device_registry.async_get_device(identifiers={(DOMAIN, "chg-mock-1")}) is not None
-
-
-async def test_setup_entry_charger_with_installation_has_via_device(
-    hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
-    mock_zaptec: MagicMock,
-    enable_custom_integrations: None,
-) -> None:
-    """A charger belonging to an installation gets a `via_device` pointing at it.
-
-    Asserted on the DeviceInfo rather than the registry's `via_device_id`: HA resolves
-    `via_device` when the device is created, and `mock_zaptec` adds only one
-    installation entity, late, so the installation device may not exist yet when the
-    charger is registered. Asserting on the registry here is measurably flaky.
-    """
-    manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
-
-    entities = manager.create_entities_from_zaptec(
-        [], [ZaptecEntityDescription(key="operating_mode", cls=ZaptecBaseEntity)]
+    assert (
+        device_registry.async_get_device_by_identifier(
+            (DOMAIN, "chg-mock-1"), mock_config_entry.entry_id
+        )
+        is not None
     )
-    charger_entity = next(e for e in entities if e.zaptec_obj.id == "chg-mock-1")
-    assert charger_entity.device_info["via_device"] == (DOMAIN, "inst-mock-1")
 
 
-async def test_setup_entry_charger_without_installation_has_no_via_device(
+async def test_setup_entry_links_charger_to_installation(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_zaptec: MagicMock,
     enable_custom_integrations: None,
+    device_registry: dr.DeviceRegistry,
 ) -> None:
-    """A charger with no installation gets a DeviceInfo without `via_device`."""
+    """The charger's device is linked to the device of its installation."""
+    await setup_integration(hass, mock_config_entry, mock_zaptec)
+
+    entry_id = mock_config_entry.entry_id
+    charger = device_registry.async_get_device_by_identifier((DOMAIN, "chg-mock-1"), entry_id)
+    installation = device_registry.async_get_device_by_identifier(
+        (DOMAIN, "inst-mock-1"), entry_id
+    )
+    assert charger is not None
+    assert installation is not None
+    assert charger.via_device_id == installation.id
+
+
+async def test_setup_entry_charger_without_installation_has_no_link(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_zaptec: MagicMock,
+    enable_custom_integrations: None,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """A charger with no installation has a device that is not linked to another one."""
     mock_zaptec.chargers[0].installation = None
 
-    manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
+    await setup_integration(hass, mock_config_entry, mock_zaptec)
 
-    entities = manager.create_entities_from_zaptec(
-        [], [ZaptecEntityDescription(key="operating_mode", cls=ZaptecBaseEntity)]
+    charger = device_registry.async_get_device_by_identifier(
+        (DOMAIN, "chg-mock-1"), mock_config_entry.entry_id
     )
-    charger_entity = next(e for e in entities if e.zaptec_obj.id == "chg-mock-1")
-    assert "via_device" not in charger_entity.device_info
+    assert charger is not None
+    assert charger.via_device_id is None
 
 
 def _zaptec_double(chargers: list[MagicMock], objects: dict[str, MagicMock]) -> MagicMock:
@@ -453,7 +457,13 @@ async def test_setup_entry_cleans_up_deselected_charger(
     assert (device_registry.async_get(stale.id) is None) is expect_removed
     assert (entity_registry.async_get(stale_entity) is None) is expect_removed
     # The still-selected charger keeps its device either way.
-    assert device_registry.async_get_device(identifiers={(DOMAIN, "chg-mock-1")}) is not None
+    assert (
+        device_registry.async_get_device_by_identifier((DOMAIN, "chg-mock-1"), entry.entry_id)
+        is not None
+    )
     # So does its installation: `first_time_setup` keeps the installation of any
     # selected charger, so it must never be seen as untracked and reaped.
-    assert device_registry.async_get_device(identifiers={(DOMAIN, "inst-mock-1")}) is not None
+    assert (
+        device_registry.async_get_device_by_identifier((DOMAIN, "inst-mock-1"), entry.entry_id)
+        is not None
+    )

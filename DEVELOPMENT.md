@@ -3,21 +3,37 @@
 This document intends to contain various documentation and tips & tricks for
 developing the integration.
 
+## Q: Where did `custom_components/zaptec/zaptec/api.py` go?
+
+> [!IMPORTANT]
+> **BREAKING CHANGES**.
+>
+> The API access code, including `api.py`, has moved to `src/pyzaptec/` in
+> [pyzaptec](https://github.com/ha-zaptec-community/pyzaptec), a separately
+> released package. Import its public API from `pyzaptec`, not `.zaptec`.
+> See [project structure](#project-structure).
+>
+> Without a local checkout, setup installs a published version. To develop both
+> repositories, see [setting up the dev container](#setting-up-the-dev-container).
+> The repositories have separate tests; see [running tests](#running-tests).
+>
+> This separation follows
+> [Home Assistant's API library guidelines](https://contributors.home-assistant.io/core/integrations/api-library/).
+
 ## Project structure
 
-The project is divided into two major modules/libries
+The project is divided into two repositories:
 
-- `custom_components/zaptec/zaptec/*.py` - This is the access library for
-  communicating with the Zaptec cloud services.
+- [pyzaptec](https://github.com/ha-zaptec-community/pyzaptec) - The Python
+  library for communicating with the Zaptec cloud services. It has no Home
+  Assistant specific code and is released independently.
 
-   * Presents a Python API to the Zaptec cloud service
-   * The intent is to later be able to separate the library into a separate
-     and independent python package
-   * No Home Assistant specific code should be located here
+- `custom_components/zaptec/*.py` - The Home Assistant integration. It uses
+  the public interface exported by `pyzaptec`.
 
-- `custom_components/zaptec/*.py` - Contains the Home Assistant integration
-   * The code should only access the Zaptec access library through its public
-     interface exported by `import .zaptec`.
+The integration's pyzaptec requirement is specified in
+`custom_components/zaptec/manifest.json` and mirrored in `pyproject.toml` for
+development. Update both when changing the supported package versions.
 
 ## Guidelines
 
@@ -57,14 +73,8 @@ for developers.
 * `const.REDACT_DUMP_ON_STARTUP` - Enables or disables the printing of the
   redaction database on HA initialization.
 
-* `api.DEBUG_API_CALLS` - Enables the logging of the API calls that are made.
-  They have the `@@@` marker in the logs.
-
-* `api.DEBUG_API_DATA` - Set this to `True` to print verbose data and headers
-  about every REST call and response.
-
-* `api.DEBUG_API_EXCEPTIONS` - With this enabled, every unexpected response
-  from the API cloud will be logged, including TB.
+For API logging flags, see the
+[pyzaptec development guide](https://github.com/ha-zaptec-community/pyzaptec/blob/main/DEVELOPMENT.md#logging).
 
 # Setup development environment
 
@@ -106,12 +116,29 @@ You now have your own copy, a fork, of the repo. This is going to be the basis
 for developing from. You can use either HTTPS or SSH URL of your choice. Please
 see the documentation for git on how to set that up.
 
+You can fork [pyzaptec](https://github.com/ha-zaptec-community/pyzaptec) in
+the same way if you want to contribute to the library.
+
 ## Setting up the dev container
 
 1. Check out Zaptec at a suitable location
 
        # Here you can use your own fork address of zaptec
        git clone https://github.com/custom-components/zaptec.git
+
+   **Optional**: If you also want to work on pyzaptec in the same dev container,
+   you can check it out in the same directory
+
+       # Go to the zaptec dir and clone your own fork of pyzaptec
+       cd zaptec
+       git clone https://github.com/ha-zaptec-community/pyzaptec.git
+
+   The dev container will detect the presence of pyzaptec and install it in
+   editable mode. If you add the checkout after the container is created, run
+   `scripts/setup` in the container.
+
+   The repositories have separate Git histories. Commit and submit changes to
+   each repository separately.
 
 2. Open VS Code and select "Open folder" (Ctrl+K Ctrl+O) and navigate to the
    directory with the zaptec integration
@@ -127,6 +154,15 @@ see the documentation for git on how to set that up.
 This process takes quite a long time the first time. When complete, you now
 have a development environment that is set up for developing. VS Code is set up
 with the proper Python, the proper IntelliSense and the proper linting rules.
+
+When a local pyzaptec checkout is present, `scripts/develop` prevents Home
+Assistant from replacing it with the published package. By default, running
+`uv sync` can replace the editable install; run `scripts/setup` again to
+restore it.
+
+Alternatively, uncomment the workspace and sources sections at the end of
+`pyproject.toml` and run `uv sync --extra dev`. This makes pyzaptec a uv
+workspace member, so `uv sync` uses the local checkout.
 
 More info about dev containers:
 
@@ -163,27 +199,42 @@ To run tests and check test coverage:
    report, or enable the "Coverage Gutters" extension to view the coverage
    directly in VSCode.
 
-The suite runs as **two pytest invocations**, and `./scripts/test` runs both:
+These are the integration tests. They run under the `pytest-homeassistant`
+harness, which requires Linux; use the Dev Container on Windows.
 
-- **HA-integration tests** (`tests/test_*.py`) run under the
-  `pytest-homeassistant-custom-component` harness, which autoloads on Linux.
-  Run directly with:
-  `pytest tests --ignore=tests/zaptec --cov=./custom_components/zaptec --cov-branch`
-- **API-client tests** (`tests/zaptec/*`) test the vendored `zaptec/` client,
-  which is destined to become a standalone PyPI library (issue #257) and has no
-  Home Assistant dependency. They run as plain pytest with the harness disabled
-  (the harness blocks non-localhost sockets, which would break their live
-  `api.zaptec.com/api/constants` call):
-  `pytest tests/zaptec -p no:homeassistant --cov=./custom_components/zaptec --cov-branch --cov-append`
+To run the pyzaptec tests separately:
 
-Because the harness (and its socket block) is process-wide, a bare `pytest`
-is not the entry point — use `./scripts/test` or the two commands above. The
-HA-integration tests require Linux; run them in the Dev Container (native
-Windows is not supported for that half). `tests/zaptec/*` run anywhere.
+1. Run `pyzaptec/scripts/test`
+
+Add `--skip-api` to skip tests requiring live Zaptec credentials. For the
+authoritative instructions, see the
+[pyzaptec development guide](https://github.com/ha-zaptec-community/pyzaptec/blob/main/DEVELOPMENT.md#test-and-lint).
 
 HA requires [95% coverage](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/test-coverage/)
 for all core integration modules, and while HACS doesn't have the same
 requirements, reaching this level is still a goal for this integration.
+
+## Checking Home Assistant requirement constraints
+
+Activate the project's virtual environment first. The checker uses manifest
+requirements and direct dependencies of the installed pyzaptec (including
+editable installs and manifest extras), evaluating markers in that environment.
+It prints the installed version, which should match the release being checked.
+Transitive (recursive) dependencies are not checked.
+
+Run `uv run scripts/check_requirements.py --minimum-ha-version` to check
+released Home Assistant constraints down to the minimum version in `hacs.json`.
+Add `--suggest-lower-minimum` to also search older fetched releases for a
+potentially lower minimum. This optional search makes additional network requests.
+Add `--continue` (or `-c`) to check all selected releases even after
+incompatibilities are found. Incompatibilities in the dev branch or supported
+release range still produce a nonzero exit status.
+The minimum-version check fetches tags until it finds the minimum or runs out of
+tags; the optional search fetches up to two additional pages.
+Set `GITHUB_TOKEN` to authenticate GitHub tag requests and reduce rate limiting.
+Rate-limited requests and HTTP 503 responses use exponential backoff and honor
+longer server-requested waits up to 60 seconds. A missing or invalid primary
+rate-limit reset time fails the check.
 
 # Zaptec model and behaviors
 
@@ -200,11 +251,22 @@ https://api.zaptec.com/api/constants
 Or by the snippet:
 
 ```py
+import asyncio
 import json
-async with Zaptec(username, password) as zaptec:
-    with open("constants.json", "w") as fp:
-        json.dump(await zaptec.request("constants"), fp, indent=2)
+
+from pyzaptec import Zaptec
+
+async def main():
+    # No username and password is needed to download the constants
+    async with Zaptec("", "") as zaptec:
+        with open("constants.json", "w") as fp:
+            json.dump(await zaptec.request("constants"), fp, indent=2)
+
+asyncio.run(main())
 ```
+
+See also the
+[pyzaptec development guide](https://github.com/ha-zaptec-community/pyzaptec/blob/main/DEVELOPMENT.md#api-behavior).
 
 ## Resume charging when authorization required
 

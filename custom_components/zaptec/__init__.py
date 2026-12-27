@@ -11,6 +11,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pyzaptec import (
+    RETRYABLE_HTTP_STATUSES,
+    AuthenticationError,
+    Installation,
+    RequestConnectionError,
+    RequestError,
+    RequestTimeoutError,
+    Zaptec,
+    ZaptecApiError,
+)
 
 from .const import (
     CONF_CHARGERS,
@@ -27,16 +37,6 @@ from .const import (
 from .coordinator import ZaptecUpdateCoordinator, ZaptecUpdateOptions
 from .manager import ZaptecConfigEntry, ZaptecManager
 from .services import async_setup_services, async_unload_services
-from .zaptec import (
-    RETRYABLE_HTTP_STATUSES,
-    AuthenticationError,
-    Installation,
-    RequestConnectionError,
-    RequestError,
-    RequestTimeoutError,
-    Zaptec,
-    ZaptecApiError,
-)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -115,6 +115,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         zaptec=zaptec,
         configured_chargers=configured_chargers,
     )
+    if not tracked_devices:
+        msg = "No Zaptec installations or chargers found for this account or selection"
+        raise ConfigEntryError(
+            msg,
+            translation_domain=DOMAIN,
+            translation_key="no_devices_found",
+            translation_placeholders={"username": entry.data[CONF_USERNAME]},
+        )
 
     # Setup the manager which will be where all the instance data is stored
     manager = ZaptecManager(
@@ -218,7 +226,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     manager.create_streams()
 
     # Make a set of the circuit ids from zaptec to check for deprecated Circuit-devices
-    circuit_ids = {cid for c in manager.zaptec.chargers if (cid := c.get("CircuitId"))}
+    circuit_ids = {str(cid) for c in manager.zaptec.chargers if (cid := c.get("CircuitId"))}
 
     # Removal needs both: track-all mode has no deselection to detect, and a partial
     # API response is indistinguishable from one.
