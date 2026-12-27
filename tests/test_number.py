@@ -31,7 +31,7 @@ def _find(descriptions: list[ZaptecEntityDescription], key: str) -> ZapNumberEnt
             0,
             id="phase_switch_current",
         ),
-        # Constrained relationally against charger_min_current, not by a static floor.
+        # pyzaptec checks this one against charger_min_current.
         pytest.param(CHARGER_ENTITIES, "charger_max_current", 0, id="charger_max_current"),
     ],
 )

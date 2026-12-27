@@ -105,27 +105,14 @@ class ZaptecSettingNumber(ZaptecNumber[Charger]):
     async def async_set_native_value(self, value: float) -> None:
         """Update to Zaptec."""
         self._log_number(value)
-        setting = self.entity_description.setting
-        if not setting:
+        if not self.entity_description.setting:
             raise HomeAssistantError(f"No setting for {self.__class__.__qualname__}.{self.key}")
-
-        if setting == "minChargeCurrent":
-            max_current: float | None = self.zaptec_obj.get("charger_max_current")
-            if max_current is not None and value > max_current:
-                raise HomeAssistantError(
-                    f"Min current {value} cannot be higher than max current {max_current}"
-                )
-        elif setting == "maxChargeCurrent":
-            min_current: float | None = self.zaptec_obj.get("charger_min_current")
-            if min_current is not None and value < min_current:
-                raise HomeAssistantError(
-                    f"Max current {value} cannot be lower than min current {min_current}"
-                )
-
         try:
-            await self.zaptec_obj.set_settings({setting: value})
+            await self.zaptec_obj.set_settings({self.entity_description.setting: value})
         except Exception as exc:
-            raise HomeAssistantError(f"Setting {setting} to {value} failed") from exc
+            raise HomeAssistantError(
+                f"Setting {self.entity_description.setting} to {value} failed: {exc}"
+            ) from exc
 
         await self.trigger_poll()
 
