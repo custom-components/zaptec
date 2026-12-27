@@ -57,9 +57,8 @@ async def test_device_coordinator_switches_interval_when_charging(
     idle_interval = charger_coord.update_interval
     assert idle_interval == timedelta(seconds=ZAPTEC_POLL_INTERVAL_IDLE)
 
-    # Flip the seeded charger to 'charging' and re-run the update-listener path.
     mock_zaptec.chargers[0].is_charging.return_value = True
-    charger_coord.set_update_interval()
+    await charger_coord.async_refresh()
 
     assert charger_coord.update_interval == timedelta(seconds=ZAPTEC_POLL_INTERVAL_CHARGING)
     # Also assert the relation directly, catching e.g. const.py setting
