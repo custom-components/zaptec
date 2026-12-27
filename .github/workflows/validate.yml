@@ -128,4 +128,4 @@ jobs:
 
       - name: Run testssuite (API client — plain pytest, no harness)
         run: |
-          uv run pytest tests/zaptec -p no:homeassistant --cov-append
+          uv run pytest tests/zaptec -p no:pytest_homeassistant --cov-append

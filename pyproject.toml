@@ -30,7 +30,8 @@ dev = [
     "pytest-cov",
     "mypy",
     "colorlog>=6.12.0",
-    "pytest-homeassistant-custom-component>=0.13.375",
+    # Must match the homeassistant version above
+    "pytest-homeassistant[bluetooth]==2026.12.2",
 ]
 
 [project.urls]
@@ -38,7 +39,8 @@ Repository = "https://github.com/custom-components/zaptec.git"
 GitHub = "https://github.com/custom-components/zaptec"
 
 [tool.pytest.ini_options]
-addopts = "-l --tb=native --cov --cov-branch --cov-report=html --cov-report=xml --cov-report=term --import-mode=importlib"
+# Let HA install its httpx alias before respx is imported
+addopts = "-p no:respx -l --tb=native --cov --cov-branch --cov-report=html --cov-report=xml --cov-report=term --import-mode=importlib"
 pythonpath = [
     ".",
 ]

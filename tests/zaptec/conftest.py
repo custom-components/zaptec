@@ -12,7 +12,7 @@ def zaptec_constants() -> dict:
     """Get latest constants from Zaptec API.
 
     Uses a self-contained event loop instead of `asyncio.run()`: under
-    pytest-hacc's `HassEventLoopPolicy`, `asyncio.run()` resets the thread's
+    pytest-homeassistant's `HassEventLoopPolicy`, `asyncio.run()` resets the thread's
     event loop to `None` on exit, breaking later `asyncio_mode=auto` tests.
     Saving/restoring the previous loop avoids clobbering that global state.
     """
