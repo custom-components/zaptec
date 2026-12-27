@@ -293,33 +293,6 @@ _"Deauthorize charging"_ is pressed.
 > *Authentication Type* set to **Native authentication** in Zaptec portal.
 
 
-## Templates
-
-The special diagnostics entities named _"x Installation"_ and _"x Charger"_
-contain all attributes from the Zaptec API for each of these devices. This
-corresponds to the old `zaptec_installation_*` and `zaptec_charger_*` objects.
-These attributes can be used with template sensors to retrieve additional or
-missing information.
-
-Example: Add the following to your `configuration.yaml`
-
-```yaml
-template:
-  - sensor:
-     - name: Charger Humidity
-       unique_id: charger_humidity
-       unit_of_measurement: '%Humidity'
-       state: >
-        {{ state_attr('binary_sensor.X_charger', 'humidity') | round(0) }}
-       # Replace "X_charger" with actual entity name
-```
-
-The list of attributes can be found by looking at the attributes for the
-entities. Note that the names cannot contain spaces. Replace capital letters
-with lower case and spaces with underscore (_). E.g. The attribute
-_"Charger max current"_ is `charger_max_current` in the template.
-
-
 ## Diagnostics
 
 The integration supports downloading of diagnostics data. This can be reached
@@ -408,6 +381,21 @@ set up the Dev Container. The API access library is maintained separately as
 
 # Changes
 
+## Changes from 0.8.x to 0.9.x
+
+The `<name> Charger` and `<name> Installation` diagnostics sensors no longer have
+the data from the Zaptec API as state attributes. Templates and automations that
+read these attributes, e.g. with `state_attr()`, must be changed to use the
+dedicated entities instead. For example, use the charger's Humidity sensor instead
+of the `humidity` attribute.
+
+Values without a dedicated entity, such as the circuit information, are no longer
+available in Home Assistant entities. They are still included in the
+[diagnostics](#diagnostics) download.
+
+The charger's serial number is now shown on its device page.
+
+
 ## Changes from 0.7.x to 0.8.x
 
 The [v0.8.1](https://github.com/custom-components/zaptec/releases/tag/v0.8.1)-release
@@ -420,10 +408,7 @@ The mechanism for synchronizing HA entities with the Zaptec portal has been made
 more robust. It reduces the number of requests to Zaptec and fixes the issues
 of getting "429 Too many requests" -- especially on larger installations.
 
-The Circuit device type has been removed since it was not really used in HA. The
-information in the old Circuit device is now included with the full data of the
-charger in the attributes of the `<name> Charger` diagnostics sensor. If you rely on
-this information, it can be retrieved using [Templates](#templates)
+The Circuit device type has been removed since it was not really used in HA.
 
 The permanent cable lock has been changed to a Switch entity (from
 `lock.*_permanent_cable_lock` to `switch.*_permanent_cable_lock`). This is to conform
@@ -464,9 +449,8 @@ charger, and each provides different functionality.
 The previous zaptec entities were named `zaptec_charger_<uuid>`,
 `zaptec_installation_<uuid>` and `zaptec_circuit_<uuid>`. The full data were
 available as attributes in these objects, and they could be retrieved with
-the aid of manual templates. The same objects exist, but under the names
-`<name> Installer` and `<name> Charger` (see [Changes from 0.7 to 0.8](#changes-from-07-to-08)
-for the new treatment of the Circuit level)
+the aid of manual templates. These attributes are no longer available (see
+[Changes from 0.8.x to 0.9.x](#changes-from-08x-to-09x)).
 
 
 [hellowlol-buymecoffee]: https://www.buymeacoffee.com/hellowlol1
