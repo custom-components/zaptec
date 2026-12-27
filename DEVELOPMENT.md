@@ -238,14 +238,18 @@ https://api.zaptec.com/api/constants
 Or by the snippet:
 
 ```py
+import asyncio
 import json
 
 from pyzaptec import Zaptec
 
-async with Zaptec(username, password) as zaptec:
-    await zaptec.login()
-    with open("constants.json", "w") as fp:
-        json.dump(await zaptec.request("constants"), fp, indent=2)
+async def main():
+    # No username and password is needed to download the constants
+    async with Zaptec("", "") as zaptec:
+        with open("constants.json", "w") as fp:
+            json.dump(await zaptec.request("constants"), fp, indent=2)
+
+asyncio.run(main())
 ```
 
 See also the

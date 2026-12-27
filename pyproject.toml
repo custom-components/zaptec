@@ -15,7 +15,7 @@ dependencies = [
     "homeassistant==2026.12.2",
     # Copy from manifest.json to install this into the dev container
     # without needing to start HA
-    "pyzaptec>=0.8.9.post2,<1.0",
+    "pyzaptec==0.8.9.post2",
 ]
 
 [project.optional-dependencies]
