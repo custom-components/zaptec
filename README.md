@@ -39,12 +39,12 @@ Confirmed to work with Zaptec products
 
 # Requirements
 
-* Home Assistant 2025.7 or newer.
+* Home Assistant 2026.8 or newer.
 * A user with access to [Zaptec Portal](https://portal.zaptec.com/).
 * If you want to use the controls at the [Installation](#zaptec-device-concept) level:
   * A Zaptec Portal user with _Owner_ or _Service_ privileges.
-  * Disable [Zaptec Sense](https://help.zaptec.com/hc/en-GB/article/how-to-manage-zaptec-sense-in-the-zaptec-portal) (aka APM/Automatic Power Management).
-  * Disable [stand-alone mode](https://help.zaptec.com/hc/en-GB/article/use-stand-alone-mode-for-troubleshooting-and-unstable-internet).
+  * Disable [Zaptec Sense](https://help.zaptec.com/smart-charging/how-to-manage-zaptec-sense-in-the-zaptec-portal) (aka APM/Automatic Power Management).
+  * Disable [stand-alone mode](https://help.zaptec.com/product-information/stand-alone-mode-for-zaptec-charging-stations-how-it-works-and-when-to-use-it).
 
 # Known issues
 
@@ -62,6 +62,16 @@ Confirmed to work with Zaptec products
   but has a separate drawback where a restart of Home Assistant during a charging session can give a fake spike in the logged
   consumption that needs to be manually edited using "Adjust sum" in the Statistics tab of the Developer tools dashboard.
 
+## Features missing from the API
+
+In order to conform to the [Zaptec API Fair Use policy](https://docs.zaptec.com/docs/api-fair-use-policy#/),
+we can only use officially documented and supported [Zaptec API endpoints](https://docs.zaptec.com/reference) in this integration.
+
+Some of the functionality in the Zaptec App may rely on internal/undocumented API calls, in which case it cannot be implemented
+in this integration. We already have a list of such features in [issue 192](https://github.com/custom-components/zaptec/issues/192).
+
+If there are any of these undocumented features from the Zaptec App you would like to have access to in the HA integration, please
+consider reaching out to Zaptec Support and requesting that it is added to the official API.
 
 # Installation and setup
 
@@ -339,6 +349,7 @@ Alternatively, debug can be enabled by manually adding the following to
 logger:
   logs:
     custom_components.zaptec: debug
+    pyzaptec: debug
 ```
 
 > [!NOTE]
@@ -391,7 +402,8 @@ documented in the
 
 The document [DEVELOPMENT.md](DEVELOPMENT.md) contains information about
 how to develop the Zaptec integration. It contains tips and tricks and how to
-set up the Dev Container.
+set up the Dev Container. The API access library is maintained separately as
+[pyzaptec](https://github.com/ha-zaptec-community/pyzaptec).
 
 
 # Changes
