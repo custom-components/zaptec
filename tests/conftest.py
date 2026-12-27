@@ -8,13 +8,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
+from pyzaptec import MISSING, Charger, Installation, Zaptec
+from pyzaptec.utils import to_under
 
 from custom_components.zaptec.const import DOMAIN
 from custom_components.zaptec.manager import ZaptecManager
-from custom_components.zaptec.zaptec import MISSING, Charger, Installation
-from custom_components.zaptec.zaptec.api import Zaptec
-from custom_components.zaptec.zaptec.utils import to_under
 
 
 @pytest.fixture(scope="session")
@@ -117,8 +116,8 @@ def mock_zaptec() -> MagicMock:
             "id": "chg-mock-1",
             "name": "Mock Charger",
             # Keys read by entities under test; extend as needed for coverage.
-            "operating_mode": "Connected",
-            "charger_operation_mode": "Connected",
+            "operating_mode": "Connected_Requesting",
+            "charger_operation_mode": "Connected_Requesting",
         },
         installation=installation,
         charging=False,
@@ -166,7 +165,7 @@ async def setup_integration(
 
     Patches `custom_components.zaptec.Zaptec` — where `__init__.py` looks the name
     up, per unittest.mock's patch-at-the-lookup rule — not the original definition
-    in `zaptec/api.py`, which `__init__.py`'s own import wouldn't see patched.
+    in pyzaptec, which `__init__.py`'s own import wouldn't see patched.
     """
     mock_config_entry.add_to_hass(hass)
     with patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec):

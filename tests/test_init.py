@@ -6,16 +6,16 @@ from unittest.mock import MagicMock
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
-from custom_components.zaptec import _config_entry_error
-from custom_components.zaptec.manager import ZaptecManager
-from custom_components.zaptec.zaptec.exceptions import (
+from pytest_homeassistant.common import MockConfigEntry
+from pyzaptec import (
     AuthenticationError,
     RequestConnectionError,
     RequestError,
     RequestTimeoutError,
 )
+
+from custom_components.zaptec import _config_entry_error
+from custom_components.zaptec.manager import ZaptecManager
 from tests.conftest import setup_integration
 
 
@@ -50,7 +50,8 @@ async def test_setup_entry_creates_manager_and_entities(
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
 
     assert isinstance(manager, ZaptecManager)
-    assert mock_config_entry.runtime_data is manager
+    assert manager.zaptec is mock_zaptec
+    assert set(manager.device_coordinators) == {"inst-mock-1", "chg-mock-1"}
     # Matches because mock_zaptec seeds "Mock Charger"/"Mock Home", which HA
     # slugifies into "mock..." entity_ids. Update if that seed naming changes.
     states = [s for s in hass.states.async_all() if s.entity_id.split(".")[1].startswith("mock")]
