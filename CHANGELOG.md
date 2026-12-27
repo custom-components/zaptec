@@ -31,15 +31,17 @@ increasing the test coverage.
 Shoutout to @rhammen for taking the initiative to fix many of the issues
 in the integration, making it more robust.
 
-#### NOTE
-The Zaptec HA integration is moving! As we are not in full control of the repo
-where it is located now, we will migrate to a new location where we are better
-set up to maintain the integration.
-
-  https://github.com/ha-zaptec-community/ha-zaptec
-
-When this will happen is not yet clear, but if you have trouble finding the
-integration in the old location, this is the one to try.
+> [!NOTE]
+> **The Zaptec HA integration is moving!**
+>
+> As we are not in full control of the repo
+> where it is located now, we will migrate to a new location where we are better
+> set up to maintain the integration.
+>
+>   https://github.com/ha-zaptec-community/ha-zaptec
+>
+> When this will happen is not yet clear, but if you have trouble finding the
+> integration in the old location, this is the one to try.
 
 ## 0.8.7
 
