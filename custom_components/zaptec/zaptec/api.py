@@ -585,7 +585,7 @@ class Installation(ZaptecBase):
 
         try:
             max_current = float(self.get("max_current", DEFAULT_MAX_CURRENT))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             max_current = DEFAULT_MAX_CURRENT
         # Make sure the arguments and values are valid
         for k, v in kwargs.items():
@@ -1005,7 +1005,7 @@ class Zaptec(Mapping[str, ZaptecBase]):
             return None
         try:
             return max(0.0, float(value))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return None
 
     async def _request_worker(
