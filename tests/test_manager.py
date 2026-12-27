@@ -25,6 +25,7 @@ from custom_components.zaptec.manager import (
 )
 
 CHARGER_ID = "e6f5a1b2-0000-4000-8000-000000000001"
+CHARGER_SERIAL = "ZAP123456"
 
 
 class FakeCoordinator:
@@ -372,7 +373,7 @@ def _device_link_setup(
     zaptec = SimpleNamespace(redact=lambda v, **_: v, show_all_updates=False)
     install = Installation({"Id": "inst-1", "Name": "Home"}, zaptec)  # type: ignore[arg-type]
     charger = Charger(
-        {"Id": CHARGER_ID, "Name": "Garage", "DeviceId": "ZAP123456"},
+        {"Id": CHARGER_ID, "Name": "Garage", "DeviceId": CHARGER_SERIAL},
         zaptec,  # type: ignore[arg-type]
         installation=install,
     )
@@ -411,7 +412,7 @@ def test_charger_device_links_to_installation_device(monkeypatch: pytest.MonkeyP
         identifiers={(DOMAIN, CHARGER_ID)},
         model=charger.model,
         name="Garage",
-        serial_number="ZAP123456",
+        serial_number=CHARGER_SERIAL,
         via_device_id="install-device-id",
     )
 
@@ -431,7 +432,7 @@ def test_charger_device_without_tracked_installation_has_no_link(
         identifiers={(DOMAIN, CHARGER_ID)},
         model=charger.model,
         name="Garage",
-        serial_number="ZAP123456",
+        serial_number=CHARGER_SERIAL,
     )
 
 
