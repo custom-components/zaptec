@@ -237,6 +237,33 @@ async def test_resolves_across_multiple_config_entries(
     other_charger.command.assert_awaited_once_with("stop_charging_final")
 
 
+async def test_resolves_to_the_account_that_tracks_the_charger(
+    hass: HomeAssistant, manager: ZaptecManager, charger: MagicMock
+) -> None:
+    """A charger that the first account sees but doesn't track resolves to the second."""
+    del manager.device_coordinators[CHARGER_ID]
+
+    other_charger = MagicMock(spec=Charger)
+    other_charger.id = CHARGER_ID
+    other_charger.command = AsyncMock()
+    other_coordinator = MagicMock()
+    other_coordinator.trigger_poll = AsyncMock()
+
+    other_manager = MagicMock()
+    other_manager.zaptec = {CHARGER_ID: other_charger}
+    other_manager.device_coordinators = {CHARGER_ID: other_coordinator}
+
+    other_entry = MockConfigEntry(domain=DOMAIN, title="Second account")
+    other_entry.add_to_hass(hass)
+    other_entry.runtime_data = other_manager
+
+    await service_handle_stop_charging(make_call(hass, {"charger_id": CHARGER_ID}))
+
+    other_charger.command.assert_awaited_once_with("stop_charging_final")
+    other_coordinator.trigger_poll.assert_awaited_once()
+    charger.command.assert_not_awaited()
+
+
 async def test_unloaded_config_entry_without_runtime_data_is_skipped(
     hass: HomeAssistant, charger: MagicMock
 ) -> None:

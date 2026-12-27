@@ -197,9 +197,12 @@ def iter_objects[T](
         zaptec_object = None
         coordinator = None
         for manager in managers:
-            zaptec_object = manager.zaptec.get(uid)
-            if zaptec_object is not None:
-                coordinator = manager.device_coordinators.get(uid)
+            if (found := manager.zaptec.get(uid)) is None:
+                continue
+            zaptec_object = found
+            # Another account may see the same device without tracking it
+            coordinator = manager.device_coordinators.get(uid)
+            if coordinator is not None:
                 break
 
         if zaptec_object is None:
