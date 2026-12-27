@@ -30,6 +30,7 @@ dev = [
     "pytest-cov",
     "mypy",
     "colorlog>=6.12.0",
+    "pytest-homeassistant-custom-component>=0.13.375",
 ]
 
 [project.urls]
