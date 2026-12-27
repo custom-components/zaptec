@@ -56,7 +56,7 @@ async def test_entity_reports_value_from_zaptec(
 ) -> None:
     """The value from Zaptec surfaces as the entity's state."""
     await setup_integration(hass, mock_config_entry, mock_zaptec)
-    assert hass.states.get(_get_charger_mode_entity(hass)).state == "connected"
+    assert hass.states.get(_get_charger_mode_entity(hass)).state == "connected_requesting"
 
 
 async def test_entity_stays_available_when_single_key_missing(
@@ -76,7 +76,7 @@ async def test_entity_stays_available_when_single_key_missing(
     await setup_integration(hass, mock_config_entry, mock_zaptec)
     entity_id = _get_charger_mode_entity(hass)
 
-    assert hass.states.get(entity_id).state == "connected"
+    assert hass.states.get(entity_id).state == "connected_requesting"
 
     # Make every key lookup miss, then re-run a refresh so entities re-read.
     mock_zaptec.chargers[0].get.side_effect = lambda _key, default=MISSING: default
@@ -85,7 +85,7 @@ async def test_entity_stays_available_when_single_key_missing(
         await coordinator.async_refresh()
     await hass.async_block_till_done()
 
-    assert hass.states.get(entity_id).state == "connected"
+    assert hass.states.get(entity_id).state == "connected_requesting"
     assert "Unexpected error updating listener" not in caplog.text
 
 

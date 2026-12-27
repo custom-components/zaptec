@@ -113,8 +113,8 @@ def mock_zaptec() -> MagicMock:
             "id": "chg-mock-1",
             "name": "Mock Charger",
             # Keys read by entities under test; extend as needed for coverage.
-            "operating_mode": "Connected",
-            "charger_operation_mode": "Connected",
+            "operating_mode": "Connected_Requesting",
+            "charger_operation_mode": "Connected_Requesting",
         },
         installation=installation,
         charging=False,
