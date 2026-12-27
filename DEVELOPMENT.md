@@ -199,10 +199,10 @@ To run tests and check test coverage:
    report, or enable the "Coverage Gutters" extension to view the coverage
    directly in VSCode.
 
-They run under the `pytest-homeassistant` harness, which
-requires Linux; use the Dev Container on Windows.
+These are the integration tests. They run under the `pytest-homeassistant`
+harness, which requires Linux; use the Dev Container on Windows.
 
-These are the integration tests. To run the pyzaptec tests separately:
+To run the pyzaptec tests separately:
 
 1. Run `pyzaptec/scripts/test`
 
