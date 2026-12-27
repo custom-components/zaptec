@@ -349,6 +349,7 @@ Alternatively, debug can be enabled by manually adding the following to
 logger:
   logs:
     custom_components.zaptec: debug
+    pyzaptec: debug
 ```
 
 > [!NOTE]
@@ -401,7 +402,8 @@ documented in the
 
 The document [DEVELOPMENT.md](DEVELOPMENT.md) contains information about
 how to develop the Zaptec integration. It contains tips and tricks and how to
-set up the Dev Container.
+set up the Dev Container. The API access library is maintained separately as
+[pyzaptec](https://github.com/ha-zaptec-community/pyzaptec).
 
 
 # Changes

@@ -11,3 +11,7 @@ fi
 
 uv sync --all-extras
 
+# If the pyzaptec directory exists, add it as an editable package
+if [[ -d "pyzaptec" ]]; then
+    uv pip install -e ./pyzaptec[dev]
+fi
