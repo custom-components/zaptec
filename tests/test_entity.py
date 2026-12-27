@@ -64,6 +64,7 @@ async def test_entity_stays_available_when_single_key_missing(
     mock_config_entry: MockConfigEntry,
     mock_zaptec: MagicMock,
     enable_custom_integrations: None,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A single missing backing key does NOT mark the entity unavailable.
 
@@ -85,6 +86,7 @@ async def test_entity_stays_available_when_single_key_missing(
     await hass.async_block_till_done()
 
     assert hass.states.get(entity_id).state == "connected"
+    assert "Unexpected error updating listener" not in caplog.text
 
 
 async def test_entity_unavailable_when_coordinator_poll_fails(
