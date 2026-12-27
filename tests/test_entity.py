@@ -4,11 +4,12 @@ import logging
 from unittest.mock import AsyncMock, MagicMock
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pyzaptec import MISSING, ZaptecApiError
 
-from custom_components.zaptec.const import KEYS_TO_SKIP_ENTITY_AVAILABILITY_CHECK
+from custom_components.zaptec.const import DOMAIN, KEYS_TO_SKIP_ENTITY_AVAILABILITY_CHECK
 from custom_components.zaptec.coordinator import ZaptecUpdateCoordinator
 from custom_components.zaptec.entity import KeyUnavailableError, ZaptecBaseEntity
 from tests.conftest import setup_integration
@@ -38,18 +39,13 @@ def _entity_from_coordinator(
     raise AssertionError("no matching zaptec entity found")
 
 
-async def _get_zaptec_entity(hass: HomeAssistant) -> str:
-    """Return one live zaptec entity_id whose value is backed by seeded data.
-
-    Not every zaptec entity reads a key `mock_zaptec` seeds, and setup order
-    isn't guaranteed to surface a backed one first — skip unbacked entities.
-    """
-    for state in hass.states.async_all():
-        if state.entity_id.startswith(
-            ("sensor.", "binary_sensor.", "switch.", "number.")
-        ) and state.state not in ("unavailable", "unknown"):
-            return state.entity_id
-    raise AssertionError("no backed zaptec entity found")
+def _get_charger_mode_entity(hass: HomeAssistant) -> str:
+    """Return the entity_id of the charger mode sensor, which `mock_zaptec` seeds."""
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, "chg-mock-1_charger_operation_mode"
+    )
+    assert entity_id is not None
+    return entity_id
 
 
 async def test_entity_reports_value_from_zaptec(
@@ -58,11 +54,9 @@ async def test_entity_reports_value_from_zaptec(
     mock_zaptec: MagicMock,
     enable_custom_integrations: None,
 ) -> None:
-    """A backed key surfaces as the entity's state (not 'unavailable'/'unknown')."""
+    """The value from Zaptec surfaces as the entity's state."""
     await setup_integration(hass, mock_config_entry, mock_zaptec)
-    entity_id = await _get_zaptec_entity(hass)
-    state = hass.states.get(entity_id)
-    assert state.state not in ("unavailable", "unknown")
+    assert hass.states.get(_get_charger_mode_entity(hass)).state == "connected"
 
 
 async def test_entity_stays_available_when_single_key_missing(
@@ -79,10 +73,9 @@ async def test_entity_stays_available_when_single_key_missing(
     and the entity keeps its previous value/state.
     """
     await setup_integration(hass, mock_config_entry, mock_zaptec)
-    entity_id = await _get_zaptec_entity(hass)
+    entity_id = _get_charger_mode_entity(hass)
 
-    state_before = hass.states.get(entity_id)
-    assert state_before.state not in ("unavailable", "unknown")
+    assert hass.states.get(entity_id).state == "connected"
 
     # Make every key lookup miss, then re-run a refresh so entities re-read.
     mock_zaptec.chargers[0].get.side_effect = lambda _key, default=MISSING: default
@@ -91,9 +84,7 @@ async def test_entity_stays_available_when_single_key_missing(
         await coordinator.async_refresh()
     await hass.async_block_till_done()
 
-    state_after = hass.states.get(entity_id)
-    assert state_after.state != "unavailable"
-    assert state_after.state == state_before.state
+    assert hass.states.get(entity_id).state == "connected"
 
 
 async def test_entity_unavailable_when_coordinator_poll_fails(
@@ -108,7 +99,7 @@ async def test_entity_unavailable_when_coordinator_poll_fails(
     not any per-key state.
     """
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
-    entity_id = await _get_zaptec_entity(hass)
+    entity_id = _get_charger_mode_entity(hass)
 
     mock_zaptec.poll.side_effect = ZaptecApiError("boom")
     coordinator = manager.device_coordinators["chg-mock-1"]
