@@ -167,14 +167,13 @@ The suite runs as **two pytest invocations**, and `./scripts/test` runs both:
 
 - **HA-integration tests** (`tests/test_*.py`) run under the
   `pytest-homeassistant-custom-component` harness, which autoloads on Linux.
-  Run directly with:
-  `pytest tests --ignore=tests/zaptec --cov=./custom_components/zaptec --cov-branch`
+  Run directly with: `pytest tests --ignore=tests/zaptec`
 - **API-client tests** (`tests/zaptec/*`) test the vendored `zaptec/` client,
   which is destined to become a standalone PyPI library (issue #257) and has no
   Home Assistant dependency. They run as plain pytest with the harness disabled
   (the harness blocks non-localhost sockets, which would break their live
   `api.zaptec.com/api/constants` call):
-  `pytest tests/zaptec -p no:homeassistant --cov=./custom_components/zaptec --cov-branch --cov-append`
+  `pytest tests/zaptec -p no:homeassistant --cov-append`
 
 Because the harness (and its socket block) is process-wide, a bare `pytest`
 is not the entry point — use `./scripts/test` or the two commands above. The
