@@ -88,6 +88,13 @@ async def test_entity_stays_available_when_single_key_missing(
     assert hass.states.get(entity_id).state == "connected_requesting"
     assert "Unexpected error updating listener" not in caplog.text
 
+    # Only the KeyUnavailableError path sets this, so the entity did re-read its key
+    listeners = manager.device_coordinators["chg-mock-1"]._listeners.values()  # noqa: SLF001
+    entity = next(
+        cb.__self__ for cb, _ in listeners if getattr(cb.__self__, "entity_id", None) == entity_id
+    )
+    assert entity._attr_available is False  # noqa: SLF001
+
 
 async def test_entity_unavailable_when_coordinator_poll_fails(
     hass: HomeAssistant,
@@ -233,7 +240,6 @@ async def test_log_unavailable_logs_error_and_recovery_transitions(
     assert "Getting value failed" in caplog.text
 
     caplog.clear()
-    entity._prev_available = False  # noqa: SLF001
     entity._attr_available = True  # noqa: SLF001
     with caplog.at_level(logging.DEBUG):
         entity._log_unavailable()  # noqa: SLF001
