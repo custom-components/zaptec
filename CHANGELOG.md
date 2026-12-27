@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.9
+
+* CI, devcontainer and project setup
+
 ## 0.8.8
 
 This is a maintenance release fixing a lot of minor issues.

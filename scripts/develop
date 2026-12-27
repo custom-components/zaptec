@@ -17,4 +17,5 @@ fi
 export PYTHONPATH="${PYTHONPATH}:${PWD}/custom_components"
 
 # Start Home Assistant
+set -x
 hass --config "${PWD}/config" --debug

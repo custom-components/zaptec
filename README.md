@@ -39,12 +39,12 @@ Confirmed to work with Zaptec products
 
 # Requirements
 
-* Home Assistant 2025.7 or newer.
+* Home Assistant 2026.8 or newer.
 * A user with access to [Zaptec Portal](https://portal.zaptec.com/).
 * If you want to use the controls at the [Installation](#zaptec-device-concept) level:
   * A Zaptec Portal user with _Owner_ or _Service_ privileges.
-  * Disable [Zaptec Sense](https://help.zaptec.com/hc/en-GB/article/how-to-manage-zaptec-sense-in-the-zaptec-portal) (aka APM/Automatic Power Management).
-  * Disable [stand-alone mode](https://help.zaptec.com/hc/en-GB/article/use-stand-alone-mode-for-troubleshooting-and-unstable-internet).
+  * Disable [Zaptec Sense](https://help.zaptec.com/smart-charging/how-to-manage-zaptec-sense-in-the-zaptec-portal) (aka APM/Automatic Power Management).
+  * Disable [stand-alone mode](https://help.zaptec.com/product-information/stand-alone-mode-for-zaptec-charging-stations-how-it-works-and-when-to-use-it).
 
 # Known issues
 

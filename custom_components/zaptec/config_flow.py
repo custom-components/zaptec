@@ -48,7 +48,7 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
                 client=async_get_clientsession(self.hass),
             )
             await self.zaptec.login()
-        except (RequestConnectionError, RequestTimeoutError):
+        except RequestConnectionError, RequestTimeoutError:
             errors["base"] = "cannot_connect"
         except AuthenticationError:
             errors["base"] = "invalid_auth"
@@ -80,9 +80,9 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
                 # Get all chargers
                 chargers = list(self.zaptec.chargers)
 
-        except (RequestConnectionError, RequestTimeoutError, RequestDataError):
+        except RequestConnectionError, RequestTimeoutError, RequestDataError:
             errors["base"] = "cannot_connect"
-        except (AuthenticationError, RequestRetryError):
+        except AuthenticationError, RequestRetryError:
             errors["base"] = "invalid_auth"
         except Exception:
             _LOGGER.exception("Unexpected exception")

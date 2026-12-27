@@ -11,9 +11,5 @@ fi
 # disabled, so their live constants call is not socket-blocked. Coverage
 # from both is combined via --cov-append.
 # run tests with -s to display printouts and --log-cli-level to get logger output
-pytest tests --ignore=tests/zaptec --cov=./custom_components/zaptec --cov-branch --log-cli-level=INFO -s
-pytest tests/zaptec -p no:homeassistant --cov=./custom_components/zaptec --cov-branch --cov-append --log-cli-level=INFO -s
-
-# generate coverage report in html and xml
-coverage html
-coverage xml
+pytest tests --ignore=tests/zaptec --log-cli-level=INFO -s
+pytest tests/zaptec -p no:homeassistant --cov-append --log-cli-level=INFO -s
