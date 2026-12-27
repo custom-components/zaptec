@@ -1,12 +1,12 @@
 """Tests for number.py."""
 
 import pytest
+from pyzaptec.const import DEFAULT_MIN_CURRENT
 
 from custom_components.zaptec.manager import ZaptecEntityDescription
 from custom_components.zaptec.number import (
     CHARGER_ENTITIES,
     INSTALLATION_ENTITIES,
-    MIN_CHARGE_CURRENT,
     ZapNumberEntityDescription,
 )
 
@@ -20,7 +20,7 @@ def _find(descriptions: list[ZaptecEntityDescription], key: str) -> ZapNumberEnt
     ("descriptions", "key", "expected_min"),
     [
         pytest.param(
-            CHARGER_ENTITIES, "charger_min_current", MIN_CHARGE_CURRENT, id="charger_min_current"
+            CHARGER_ENTITIES, "charger_min_current", DEFAULT_MIN_CURRENT, id="charger_min_current"
         ),
         # 0 holds the charger off rather than requesting a charging current.
         pytest.param(INSTALLATION_ENTITIES, "available_current", 0, id="available_current"),
