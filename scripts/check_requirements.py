@@ -9,6 +9,8 @@ distribution metadata, including editable installs; markers use this Python
 environment and the extras requested by the manifest. The script compares direct
 requirements with HA's published constraints using available PyPI versions.
 Use --continue or -c to check all selected releases despite incompatibilities.
+Set GITHUB_TOKEN to authenticate Home Assistant tag requests when using
+--minimum-ha-version.
 """
 
 import argparse
@@ -18,6 +20,7 @@ from email.utils import parsedate_to_datetime
 from http import HTTPStatus
 from importlib.metadata import distribution
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -44,9 +47,13 @@ OLDER_TAG_PAGES = 2
 
 def open_url(url: str) -> addinfourl:
     """Open a URL, retrying rate limits and service unavailability within a bounded delay."""
+    request: str | urllib.request.Request = url
+    if url.partition("?")[0] == HA_RELEASES_URL and (token := os.environ.get("GITHUB_TOKEN")):
+        request = urllib.request.Request(url)  # noqa: S310
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     for attempt in range(MAX_REQUEST_ATTEMPTS):
         try:
-            return urllib.request.urlopen(url)  # noqa: S310
+            return urllib.request.urlopen(request)  # noqa: S310
         except urllib.error.HTTPError as error:
             remaining = error.headers.get("X-RateLimit-Remaining", "").strip(" \t")
             retry_after_header = error.headers.get("Retry-After")

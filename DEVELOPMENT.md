@@ -219,7 +219,7 @@ editable installs and manifest extras), evaluating markers in that environment.
 It prints the installed version, which should match the release being checked.
 Transitive (recursive) dependencies are not checked.
 
-Run `python3 scripts/check_requirements.py --minimum-ha-version` to check
+Run `uv run scripts/check_requirements.py --minimum-ha-version` to check
 released Home Assistant constraints down to the minimum version in `hacs.json`.
 Add `--suggest-lower-minimum` to also search older fetched releases for a
 potentially lower minimum. This optional search makes additional network requests.
@@ -228,6 +228,7 @@ incompatibilities are found. Incompatibilities in the dev branch or supported
 release range still produce a nonzero exit status.
 The minimum-version check fetches tags until it finds the minimum or runs out of
 tags; the optional search fetches up to two additional pages.
+Set `GITHUB_TOKEN` to authenticate GitHub tag requests and reduce rate limiting.
 Rate-limited requests and HTTP 503 responses use exponential backoff and honor
 longer server-requested waits up to 60 seconds. A missing or invalid primary
 rate-limit reset time fails the check.

@@ -7,6 +7,7 @@ import json
 import sys
 from unittest.mock import MagicMock, call
 from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, Request
 
 from packaging.requirements import Requirement
 from packaging.version import Version
@@ -500,6 +501,80 @@ def http_error(
     if reset is not None:
         headers["X-RateLimit-Reset"] = reset
     return HTTPError("https://example.com", status, "error", headers, None)
+
+
+def test_github_api_uses_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Authenticate API requests when a token is provided."""
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    response = BytesIO(b"ok")
+    urlopen = MagicMock(return_value=response)
+    monkeypatch.setattr(check_requirements.urllib.request, "urlopen", urlopen)
+
+    assert check_requirements.open_url(check_requirements.HA_RELEASES_URL) is response
+    request = urlopen.call_args.args[0]
+    assert isinstance(request, Request)
+    assert request.get_header("Authorization") == "Bearer test-token"
+
+
+def test_github_api_works_without_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep anonymous access available when no token is configured."""
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    response = BytesIO(b"ok")
+    urlopen = MagicMock(return_value=response)
+    monkeypatch.setattr(check_requirements.urllib.request, "urlopen", urlopen)
+
+    assert check_requirements.open_url(check_requirements.HA_RELEASES_URL) is response
+    urlopen.assert_called_once_with(check_requirements.HA_RELEASES_URL)
+
+
+def test_github_api_retry_keeps_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Retried GitHub requests remain authenticated."""
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    response = BytesIO(b"ok")
+    urlopen = MagicMock(side_effect=[http_error(429), response])
+    monkeypatch.setattr(check_requirements.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(check_requirements.time, "sleep", MagicMock())
+
+    assert check_requirements.open_url(check_requirements.HA_RELEASES_URL) is response
+    assert urlopen.call_args_list == [call(urlopen.call_args.args[0])] * 2
+    for request_call in urlopen.call_args_list:
+        assert request_call.args[0].get_header("Authorization") == "Bearer test-token"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        pytest.param("https://raw.githubusercontent.com/home-assistant/core/dev/file", id="raw"),
+        pytest.param("https://pypi.org/pypi/example/json", id="pypi"),
+        pytest.param("https://api.github.com.example.com/path", id="lookalike-host"),
+        pytest.param("http://api.github.com/path", id="insecure-scheme"),
+    ],
+)
+def test_github_token_not_sent_to_other_hosts(monkeypatch: pytest.MonkeyPatch, url: str) -> None:
+    """Keep the token off unrelated and insecure requests."""
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    response = BytesIO(b"ok")
+    urlopen = MagicMock(return_value=response)
+    monkeypatch.setattr(check_requirements.urllib.request, "urlopen", urlopen)
+
+    assert check_requirements.open_url(url) is response
+    urlopen.assert_called_once_with(url)
+
+
+def test_github_token_is_not_forwarded_on_redirect(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Do not forward authorization on redirects, even to a different host."""
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    urlopen = MagicMock(return_value=BytesIO(b"ok"))
+    monkeypatch.setattr(check_requirements.urllib.request, "urlopen", urlopen)
+    check_requirements.open_url("https://api.github.com/repos/home-assistant/core/tags")
+    request = urlopen.call_args.args[0]
+
+    redirected = HTTPRedirectHandler().redirect_request(
+        request, None, 302, "redirect", Message(), "https://example.com/"
+    )
+
+    assert redirected is not None
+    assert redirected.get_header("Authorization") is None
 
 
 @pytest.mark.parametrize(

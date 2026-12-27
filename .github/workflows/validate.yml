@@ -108,6 +108,9 @@ jobs:
 
       - name: Check minimum HA version if requirements or checker changed
         if: steps.changes.outputs.requirement_files == 'true'
+        # Only the minimum-version check fetches GitHub tags.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd ${{ github.workspace }}
           uv run scripts/check_requirements.py --minimum-ha-version
