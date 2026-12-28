@@ -521,6 +521,12 @@ async def test_setup_entry_keeps_installation_missing_from_the_response(
     charger.installation = None
     charger.get.side_effect = _backed_get({"installation_id": "inst-mock-1"})
     mock_zaptec.installations = []
+    objects = {charger.id: charger}
+    mock_zaptec.objects.return_value = [charger]
+    mock_zaptec.__getitem__.side_effect = objects.__getitem__
+    mock_zaptec.__iter__.side_effect = lambda: iter(objects)
+    mock_zaptec.__contains__.side_effect = objects.__contains__
+    mock_zaptec.__len__.side_effect = lambda: len(objects)
 
     manager = await setup_integration(hass, entry, mock_zaptec)
 

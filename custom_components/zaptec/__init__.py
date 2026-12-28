@@ -242,9 +242,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Zaptec can return a charger without its installation, which is then untracked
     installation_ids = {
-        c.get("InstallationId")
+        str(iid)
         for c in manager.zaptec.chargers
-        if c.id in manager.tracked_devices
+        if c.id in manager.tracked_devices and (iid := c.get("InstallationId"))
     }
 
     _cleanup_devices(
