@@ -273,7 +273,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Import the energy statistics in the background, as this can be slow
     for co in manager.statistics_coordinators.values():
         # Dummy listener to ensure the coordinator runs
-        co.async_add_listener(lambda: None)
+        entry.async_on_unload(co.async_add_listener(lambda: None))
         entry.async_create_background_task(hass, co.async_refresh(), co.name)
 
     return True

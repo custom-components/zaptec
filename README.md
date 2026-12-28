@@ -59,14 +59,14 @@ Confirmed to work with Zaptec products
   in the graphs, since that entity reflects live (polling-delayed) state (see [issue 162](https://github.com/custom-components/zaptec/issues/162)).
   Each tracked charger now also gets a separate, invisible statistics feed (backdated hourly from Zaptec's charge history)
   that appears in the Energy Dashboard's device picker
-  as "<charger name> Energy" - use that entry instead of _Energy Meter_ or _Session total charge_ for accurate,
+  as `<charger name> Energy` - use that entry instead of _Energy Meter_ or _Session total charge_ for accurate,
   correctly-timed consumption graphs.
   It is built from completed charge sessions and imported hourly, so a session's energy only appears after the
   session has ended. This can take days if the car stays plugged in. Use it for accurate historical graphs, and
   the _Energy Meter_ sensor for the live view.
   The Zaptec account needs the Owner role on the charger. Without it, the entry isn't created.
   This feed requires Home Assistant's [Recorder](https://www.home-assistant.io/integrations/recorder/)
-  integration (enabled by default). If you have disabled the recorder, the "<charger name> Energy" entry
+  integration (enabled by default). If you have disabled the recorder, the `<charger name> Energy` entry
   simply isn't created - the rest of the integration continues to work as normal.
 
 ## Features missing from the API

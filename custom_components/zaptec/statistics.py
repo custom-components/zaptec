@@ -221,11 +221,9 @@ class ZaptecStatisticsCoordinator(DataUpdateCoordinator[None]):
         if since is None:
             return
 
-        # All stored hours from `since`, and the one before for the running sum
-        count = 1
-        if last_hour is not None and last_hour >= since:
-            count = (last_hour - since) // _HOUR + 2
-        stored = await self._get_stored_sums(count)
+        # All stored hours from `since`, and the one before for the running sum.
+        # Counted from now, as newer hours may have been stored in the meantime.
+        stored = await self._get_stored_sums((dt_util.utcnow() - since) // _HOUR + 3)
         previous_hour = max((hour for hour in stored if hour < since), default=None)
 
         statistics = bucket_sessions_hourly(
