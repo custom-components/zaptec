@@ -8,7 +8,7 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
-from pyzaptec import MISSING, Charger, Installation, Zaptec
+from pyzaptec import Charger, Installation, Zaptec
 from pyzaptec.utils import to_under
 
 from custom_components.zaptec.const import DOMAIN
@@ -16,14 +16,9 @@ from custom_components.zaptec.manager import ZaptecManager
 
 
 def _backed_get(data: dict[str, Any]) -> Callable[..., Any]:
-    """Return a `.get(key, default=MISSING)` implementation backed by `data`.
+    """Return a `.get()` backed by `data`, with `ZaptecBase`'s key normalization."""
 
-    Mirrors `ZaptecBase.__getitem__`'s key normalization (`to_under`); defaults
-    to `MISSING` rather than `Mapping.get`'s `None` since every real call site
-    (`entity.py`'s `_get_zaptec_value`) passes `default=MISSING` explicitly.
-    """
-
-    def _get(key: str, default: Any = MISSING) -> Any:
+    def _get(key: str, default: Any = None) -> Any:
         return data.get(to_under(key), default)
 
     return _get
@@ -75,6 +70,7 @@ def mock_zaptec() -> MagicMock:
         {
             "id": "chg-mock-1",
             "name": "Mock Charger",
+            "device_id": "ZAP000001",
             # Keys read by entities under test; extend as needed for coverage.
             "operating_mode": "Connected_Requesting",
             "charger_operation_mode": "Connected_Requesting",
