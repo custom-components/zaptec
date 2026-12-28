@@ -11,11 +11,23 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pyzaptec import (
+    RETRYABLE_HTTP_STATUSES,
+    AuthenticationError,
+    Charger,
+    Installation,
+    RequestConnectionError,
+    RequestError,
+    RequestTimeoutError,
+    Zaptec,
+    ZaptecApiError,
+)
 
 from .const import (
     CONF_CHARGERS,
     CONF_MANUAL_SELECT,
     CONF_PREFIX,
+    DOMAIN,
     REDACT_DUMP_ON_STARTUP,
     REDACT_LOGS,
     ZAPTEC_POLL_INTERVAL_BUILD,
@@ -27,17 +39,6 @@ from .coordinator import ZaptecUpdateCoordinator, ZaptecUpdateOptions
 from .manager import ZaptecConfigEntry, ZaptecManager
 from .services import async_setup_services, async_unload_services
 from .statistics import ZaptecStatisticsCoordinator
-from .zaptec import (
-    RETRYABLE_HTTP_STATUSES,
-    AuthenticationError,
-    Charger,
-    Installation,
-    RequestConnectionError,
-    RequestError,
-    RequestTimeoutError,
-    Zaptec,
-    ZaptecApiError,
-)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -116,6 +117,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         zaptec=zaptec,
         configured_chargers=configured_chargers,
     )
+    if not tracked_devices:
+        msg = "No Zaptec installations or chargers found for this account or selection"
+        raise ConfigEntryError(
+            msg,
+            translation_domain=DOMAIN,
+            translation_key="no_devices_found",
+            translation_placeholders={"username": entry.data[CONF_USERNAME]},
+        )
 
     # Setup the manager which will be where all the instance data is stored
     manager = ZaptecManager(

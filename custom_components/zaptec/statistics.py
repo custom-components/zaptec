@@ -24,9 +24,9 @@ from homeassistant.helpers.recorder import get_instance
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter
+from pyzaptec import Charger, InsufficientRoleError, RequestError, ZaptecApiError
 
 from .const import DOMAIN, ZAPTEC_STATISTICS_BACKFILL_DAYS, ZAPTEC_STATISTICS_POLL_INTERVAL
-from .zaptec import Charger, RequestError, ZaptecApiError
 
 if TYPE_CHECKING:
     from .manager import ZaptecConfigEntry
@@ -179,31 +179,25 @@ class ZaptecStatisticsCoordinator(DataUpdateCoordinator[None]):
             last_start = dt_util.utcnow() - timedelta(days=ZAPTEC_STATISTICS_BACKFILL_DAYS)
             running_sum = 0.0
 
-        sessions: list[dict[str, Any]] = []
-        cursor: str | None = None
         try:
-            while True:
-                page = await self.charger.get_archived_sessions(
-                    from_time=last_start - RESUME_MARGIN,
-                    to_time=dt_util.utcnow(),
-                    cursor=cursor,
+            sessions = [
+                session
+                async for session in self.charger.get_archived_sessions(
+                    from_time=last_start - RESUME_MARGIN, to_time=dt_util.utcnow()
                 )
-                sessions.extend(page.get("sessions") or [])
-                if not page.get("hasMore"):
-                    break
-                cursor = page.get("cursor")
-        except RequestError as err:
-            if err.error_code == HTTPStatus.FORBIDDEN:
-                # Owner-only endpoint: warn rather than fail the coordinator
-                # every poll for non-Owner accounts.
+            ]
+        except ZaptecApiError as err:
+            # Owner-only endpoint: warn rather than fail the coordinator
+            # every poll for non-Owner accounts.
+            if isinstance(err, InsufficientRoleError) or (
+                isinstance(err, RequestError) and err.error_code == HTTPStatus.FORBIDDEN
+            ):
                 _LOGGER.warning(
                     "No permission to read charge history for %s (requires Owner role), "
                     "skipping energy statistics import",
                     self.charger.qual_id,
                 )
                 return
-            raise UpdateFailed(err) from err
-        except ZaptecApiError as err:
             raise UpdateFailed(err) from err
 
         statistics = bucket_sessions_hourly(sessions, after=last_start, running_sum=running_sum)

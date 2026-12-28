@@ -10,10 +10,10 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 import homeassistant.helpers.config_validation as cv
+from pyzaptec import Charger, Installation
 import voluptuous as vol
 
 from .const import DOMAIN
-from .zaptec import Charger, Installation
 
 if TYPE_CHECKING:
     from .coordinator import ZaptecUpdateCoordinator
