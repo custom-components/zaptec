@@ -1,11 +1,12 @@
 """Behavior tests for ZaptecUpdateCoordinator, driven through the real harness."""
 
 from datetime import timedelta
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pyzaptec import ZaptecApiError
 
 from custom_components.zaptec.const import (
@@ -13,7 +14,9 @@ from custom_components.zaptec.const import (
     ZAPTEC_POLL_INTERVAL_IDLE,
 )
 from custom_components.zaptec.coordinator import ZaptecUpdateCoordinator, ZaptecUpdateOptions
-from tests.conftest import setup_integration
+from tests.conftest import make_charger, setup_integration
+
+CHARGER_POLL = call({"chg-mock-1"}, state=True, info=False, firmware=False)
 
 
 async def test_successful_poll_marks_last_update_success(
@@ -65,6 +68,18 @@ async def test_device_coordinator_switches_interval_when_charging(
     # CHARGING >= IDLE, which the equality asserts alone would miss.
     assert charger_coord.update_interval < idle_interval
 
+    # The next poll follows the charging interval, not the already scheduled idle one
+    mock_zaptec.poll.reset_mock()
+    async_fire_time_changed(
+        hass, dt_util.utcnow() + timedelta(seconds=ZAPTEC_POLL_INTERVAL_CHARGING + 2)
+    )
+    await hass.async_block_till_done()
+    assert CHARGER_POLL in mock_zaptec.poll.await_args_list
+
+    mock_zaptec.chargers[0].is_charging.return_value = False
+    await charger_coord.async_refresh()
+    assert charger_coord.update_interval == idle_interval
+
 
 async def test_charging_update_interval_requires_charger_object(
     hass: HomeAssistant,
@@ -111,6 +126,28 @@ async def test_trigger_poll_is_noop_without_zaptec_object(
     await manager.head_coordinator.trigger_poll()
 
     assert manager.head_coordinator._trigger_task is None  # noqa: SLF001
+
+
+async def test_trigger_poll_polls_the_charger_after_each_delay(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_zaptec: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """trigger_poll() polls the charger state 2, 7 and 15 seconds after the trigger."""
+    manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
+    charger_coord = manager.device_coordinators["chg-mock-1"]
+    sleep = AsyncMock(return_value=None)
+    monkeypatch.setattr("custom_components.zaptec.coordinator.asyncio.sleep", sleep)
+    mock_zaptec.poll.reset_mock()
+
+    await charger_coord.trigger_poll()
+    task = charger_coord._trigger_task  # noqa: SLF001
+    assert task is not None
+    await task
+
+    assert sleep.await_args_list == [call(2), call(5), call(8)]
+    assert mock_zaptec.poll.await_args_list == [CHARGER_POLL] * 3
 
 
 async def test_trigger_poll_cancels_in_flight_task_and_reschedules(
@@ -173,6 +210,8 @@ async def test_trigger_poll_triggers_child_charger_coordinators(
         "custom_components.zaptec.coordinator.asyncio.sleep", AsyncMock(return_value=None)
     )
     charger_coord.trigger_poll = AsyncMock()
+    # An untracked charger has no coordinator and must be skipped
+    mock_zaptec.installations[0].chargers.append(make_charger({"id": "chg-untracked"}))
 
     await install_coord.trigger_poll()
     task = install_coord._trigger_task  # noqa: SLF001
