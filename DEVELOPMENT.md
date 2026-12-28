@@ -50,6 +50,14 @@ This is a collection of guidelines that should be considered when working with:
 - Use the HA quality scale guidelines:
   https://developers.home-assistant.io/docs/core/integration-quality-scale/rules
 
+## Documentation
+
+- Update `CHANGELOG.md` and fill in a short entry of the change under
+  "next version".
+
+- If the feature touches the user, update the main user development manual in
+  `README.md`.
+
 ## Linting and formatting
 
 The codebase in this project should be aligned with the formatting and linting

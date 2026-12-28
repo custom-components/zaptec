@@ -1,13 +1,14 @@
 # Changelog
 
-## 0.8.9
+## Next version
 
-Migration of the API facing parts of the integrating to a self contained
-package
+* Migration of the API facing parts of the integrating to a self contained
+  package (#467)
 
-  https://github.com/ha-zaptec-community/pyzaptec
+    https://github.com/ha-zaptec-community/pyzaptec
 
-* CI, devcontainer and project setup
+* CI, devcontainer and project setup fixes (#470)
+* Fix via_device_id deprecation warning (#447)
 
 ## 0.8.8
 
