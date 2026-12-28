@@ -74,7 +74,8 @@ jobs:
       # release.yml tests with the published version
       - name: Use the main version of pyzaptec
         run: |
-          uv pip install "pyzaptec @ git+https://github.com/ha-zaptec-community/pyzaptec@main"
+          uv pip install "pyzaptec @ git+https://github.com/ha-zaptec-community/pyzaptec@main" \
+            -c .venv/lib/python*/site-packages/homeassistant/package_constraints.txt
           echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"  # Keep "uv run" from restoring the published version
 
       - name: Run mypy tests
@@ -143,7 +144,8 @@ jobs:
       # release.yml tests with the published version
       - name: Use the main version of pyzaptec
         run: |
-          uv pip install "pyzaptec @ git+https://github.com/ha-zaptec-community/pyzaptec@main"
+          uv pip install "pyzaptec @ git+https://github.com/ha-zaptec-community/pyzaptec@main" \
+            -c .venv/lib/python*/site-packages/homeassistant/package_constraints.txt
           echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"  # Keep "uv run" from restoring the published version
 
       - name: Run testsuite

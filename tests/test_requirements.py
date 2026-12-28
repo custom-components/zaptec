@@ -1,0 +1,15 @@
+"""Tests for the pinned requirements."""
+
+import json
+from pathlib import Path
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_manifest_and_pyproject_pin_the_same_versions() -> None:
+    """The requirements in manifest.json are mirrored in pyproject.toml."""
+    manifest = json.loads((ROOT / "custom_components/zaptec/manifest.json").read_text())
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
+
+    assert set(manifest["requirements"]) <= set(pyproject["project"]["dependencies"])

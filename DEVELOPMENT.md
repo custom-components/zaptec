@@ -214,8 +214,12 @@ requirements, reaching this level is still a goal for this integration.
 ## pyzaptec version in CI
 
 The tests and mypy in `validate.yml` use the `main` branch of pyzaptec, so a PR
-can use pyzaptec features that aren't released yet. A release must work with the
-published version set in `manifest.json` and `pyproject.toml`:
+can use pyzaptec features that aren't released yet. CI doesn't notice if the
+pinned version is too old. If a PR needs unreleased pyzaptec code, say so in the
+PR, and update the version once it's released.
+
+A release must work with the published version set in `manifest.json` and
+`pyproject.toml`:
 
 1. Release pyzaptec if needed, and update the version in both files.
 
