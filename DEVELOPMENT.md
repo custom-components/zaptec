@@ -211,6 +211,19 @@ HA requires [95% coverage](https://developers.home-assistant.io/docs/core/integr
 for all core integration modules, and while HACS doesn't have the same
 requirements, reaching this level is still a goal for this integration.
 
+## pyzaptec version in CI
+
+The tests and mypy in `validate.yml` use the `main` branch of pyzaptec, so a PR
+can use pyzaptec features that aren't released yet. A release must work with the
+published version set in `manifest.json` and `pyproject.toml`:
+
+1. Release pyzaptec if needed, and update the version in both files.
+
+2. Run the "Release" workflow manually. This only runs the tests with the
+   published version; it doesn't publish anything.
+
+3. Publish the release. This runs the same tests again.
+
 ## Checking Home Assistant requirement constraints
 
 Activate the project's virtual environment first. The checker uses manifest

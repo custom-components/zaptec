@@ -1,6 +1,7 @@
 name: Release
 
 on:
+  workflow_dispatch:  # Only runs the tests, to check before publishing a release
   release:
     types:
       - published
@@ -8,8 +9,32 @@ on:
 permissions: {}
 
 jobs:
+  tests:
+    name: Unit testing with the published pyzaptec
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install the latest version of uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: '3.14'
+
+      - name: Install requirements
+        run: |
+          uv sync --extra dev
+
+      - name: Run testsuite
+        run: |
+          uv run pytest
+
   release:
     name: Release
+    needs: tests
+    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: write
