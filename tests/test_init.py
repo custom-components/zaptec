@@ -21,7 +21,7 @@ from pyzaptec import (
 from custom_components.zaptec import _cleanup_devices, _config_entry_error
 from custom_components.zaptec.const import CONF_CHARGERS, CONF_MANUAL_SELECT, DOMAIN
 from custom_components.zaptec.manager import ZaptecManager
-from tests.conftest import make_charger, make_installation, setup_integration
+from tests.conftest import _backed_get, make_charger, make_installation, setup_integration
 
 
 @pytest.mark.parametrize(
@@ -383,6 +383,35 @@ async def test_cleanup_removes_multi_identifier_device_once(
     assert device_registry.async_get(device.id) is None
 
 
+async def test_cleanup_keeps_entities_of_other_integrations(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """A helper that the user attached to a removed device is only unlinked from it."""
+    mock_config_entry.add_to_hass(hass)
+    helper_entry = MockConfigEntry(domain="template")
+    helper_entry.add_to_hass(hass)
+    device = _add_device(device_registry, mock_config_entry, "charger-stale")
+    own_entity = _add_entity(entity_registry, mock_config_entry, device, "charger-stale_power")
+    helper_entity = _add_entity(entity_registry, helper_entry, device, "helper")
+
+    _cleanup_devices(
+        hass,
+        mock_config_entry,
+        tracked_devices=set(),
+        circuit_ids=set(),
+        check_untracked=True,
+    )
+
+    assert device_registry.async_get(device.id) is None
+    assert entity_registry.async_get(own_entity) is None
+    helper = entity_registry.async_get(helper_entity)
+    assert helper is not None
+    assert helper.device_id is None
+
+
 async def test_cleanup_ignores_identifiers_from_other_domains(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
@@ -467,3 +496,34 @@ async def test_setup_entry_cleans_up_deselected_charger(
         device_registry.async_get_device_by_identifier((DOMAIN, "inst-mock-1"), entry.entry_id)
         is not None
     )
+
+
+async def test_setup_entry_keeps_installation_missing_from_the_response(
+    hass: HomeAssistant,
+    mock_zaptec: MagicMock,
+    device_registry: dr.DeviceRegistry,
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """The installation of a selected charger is kept when Zaptec returns only the charger."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_USERNAME: "user",
+            CONF_PASSWORD: "pass",
+            CONF_MANUAL_SELECT: True,
+            CONF_CHARGERS: ["chg-mock-1"],
+        },
+    )
+    entry.add_to_hass(hass)
+    installation = _add_device(device_registry, entry, "inst-mock-1")
+    entity_id = _add_entity(entity_registry, entry, installation, "inst-mock-1_current")
+    charger = mock_zaptec.chargers[0]
+    charger.installation = None
+    charger.get.side_effect = _backed_get({"installation_id": "inst-mock-1"})
+    mock_zaptec.installations = []
+
+    manager = await setup_integration(hass, entry, mock_zaptec)
+
+    assert manager.tracked_devices == {"chg-mock-1"}
+    assert device_registry.async_get(installation.id) is not None
+    assert entity_registry.async_get(entity_id) is not None

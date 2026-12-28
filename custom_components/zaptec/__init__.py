@@ -240,10 +240,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             "a still-selected charger due to a transient/partial response"
         )
 
+    # Zaptec can return a charger without its installation, which is then untracked
+    installation_ids = {
+        c.get("InstallationId")
+        for c in manager.zaptec.chargers
+        if c.id in manager.tracked_devices
+    }
+
     _cleanup_devices(
         hass,
         entry,
-        manager.tracked_devices,
+        manager.tracked_devices | installation_ids,
         circuit_ids,
         check_untracked=check_untracked,
     )
@@ -298,9 +305,7 @@ def _cleanup_devices(
             else:
                 continue
 
-            for ent in dev_entities:
-                _LOGGER.debug("Deleting entity %s", ent.entity_id)
-                entity_registry.async_remove(ent.entity_id)
+            # HA also removes our entities, and unlinks those of other integrations
             device_registry.async_remove_device(dev.id)
             # Removing twice would raise KeyError, so stop at the first matching id.
             break
