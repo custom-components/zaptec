@@ -17,18 +17,20 @@ INSTALLATION_ID = "11111111-aaaa-4aaa-8aaa-000000000001"
 CIRCUIT_ID = "22222222-bbbb-4bbb-8bbb-000000000002"
 CHARGER_ID = "33333333-cccc-4ccc-8ccc-000000000003"
 SERIAL_NO = "ZAP000042"
+INSTALLATION_NAME = "Example Home"
+CHARGER_NAME = "Example Charger"
 ADDRESS = "Example Street 1"
 PIN = "4711"
 
 INSTALLATION = {
     "Id": INSTALLATION_ID,
-    "Name": "Example Home",
+    "Name": INSTALLATION_NAME,
     "Address": ADDRESS,
     "MaxCurrent": 25.0,
 }
 CHARGER = {
     "Id": CHARGER_ID,
-    "Name": "Example Charger",
+    "Name": CHARGER_NAME,
     "SerialNo": SERIAL_NO,
     "DeviceType": 4,
 }
@@ -81,5 +83,14 @@ async def test_diagnostics(
 
     dump = json.dumps(out)
     assert "exception" not in dump
-    for secret in (INSTALLATION_ID, CIRCUIT_ID, CHARGER_ID, SERIAL_NO, ADDRESS, PIN):
+    for secret in (
+        INSTALLATION_ID,
+        CIRCUIT_ID,
+        CHARGER_ID,
+        SERIAL_NO,
+        INSTALLATION_NAME,
+        CHARGER_NAME,
+        ADDRESS,
+        PIN,
+    ):
         assert secret not in dump
