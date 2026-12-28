@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from custom_components.zaptec.statistics import _floor_hour, bucket_sessions_hourly
+from custom_components.zaptec.statistics import (
+    _floor_hour,
+    bucket_sessions_hourly,
+    first_session_hour,
+)
 
 
 def _session(
@@ -34,7 +38,7 @@ def test_single_session_within_one_hour() -> None:
         "s1", [("2026-01-01T10:10:00+00:00", 1.0), ("2026-01-01T10:40:00+00:00", 2.5)]
     )
 
-    result = bucket_sessions_hourly([session], after=None, running_sum=0.0)
+    result = bucket_sessions_hourly([session], since=None, running_sum=0.0)
 
     assert len(result) == 1
     assert result[0]["start"] == datetime(2026, 1, 1, 10, tzinfo=timezone.utc)  # noqa: UP017
@@ -58,7 +62,7 @@ def test_session_spanning_two_hours_creates_two_buckets() -> None:
         ],
     )
 
-    result = bucket_sessions_hourly([session], after=None, running_sum=0.0)
+    result = bucket_sessions_hourly([session], since=None, running_sum=0.0)
 
     assert [r["start"] for r in result] == [
         datetime(2026, 1, 1, 10, tzinfo=timezone.utc),  # noqa: UP017
@@ -86,7 +90,7 @@ def test_delta_after_a_multi_hour_gap_is_attributed_to_the_hour_before_the_repor
         ],
     )
 
-    result = bucket_sessions_hourly([session], after=None, running_sum=0.0)
+    result = bucket_sessions_hourly([session], since=None, running_sum=0.0)
 
     assert [r["start"] for r in result] == [
         datetime(2026, 1, 1, 9, tzinfo=timezone.utc),  # noqa: UP017
@@ -112,39 +116,15 @@ def test_session_end_is_not_walked_back_past_the_previous_report() -> None:
         ],
     )
 
-    result = bucket_sessions_hourly([session], after=None, running_sum=0.0)
+    result = bucket_sessions_hourly([session], since=None, running_sum=0.0)
 
     assert len(result) == 1
     assert result[0]["start"] == datetime(2026, 1, 1, 14, tzinfo=timezone.utc)  # noqa: UP017
     assert result[0]["state"] == 0.835 + 0.279
 
 
-def test_after_cutoff_excludes_already_imported_points() -> None:
-    """A delta whose interval starts at or before `after` is skipped, avoiding double-counting."""
-    session = _session(
-        "s1",
-        [
-            ("2026-01-01T10:10:00+00:00", 0.0),
-            ("2026-01-01T11:10:00+00:00", 1.0),
-            ("2026-01-01T12:10:00+00:00", 2.0),
-        ],
-    )
-    cutoff = datetime(2026, 1, 1, 10, tzinfo=timezone.utc)  # noqa: UP017
-
-    result = bucket_sessions_hourly([session], after=cutoff, running_sum=5.0)
-
-    assert len(result) == 1
-    assert result[0]["start"] == datetime(2026, 1, 1, 11, tzinfo=timezone.utc)  # noqa: UP017
-    assert result[0]["state"] == 2.0  # noqa: PLR2004
-    assert result[0]["sum"] == 7.0  # noqa: PLR2004
-
-
-def test_after_cutoff_excludes_entire_last_imported_hour() -> None:
-    """A delta whose raw timestamp is past `after` must still be excluded.
-
-    This applies if its interval started within the already-imported hour
-    (regression: was double-counting).
-    """
+def test_hours_before_since_are_skipped() -> None:
+    """Hours before `since` are already in the running sum."""
     session = _session(
         "s1",
         [
@@ -153,14 +133,70 @@ def test_after_cutoff_excludes_entire_last_imported_hour() -> None:
             ("2026-01-01T13:50:00+00:00", 2.0),
         ],
     )
-    after = datetime(2026, 1, 1, 11, tzinfo=timezone.utc)  # noqa: UP017
+    noon = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)  # noqa: UP017
 
-    result = bucket_sessions_hourly([session], after=after, running_sum=3.0)
+    result = bucket_sessions_hourly([session], since=noon, running_sum=3.0)
 
-    assert len(result) == 1
-    assert result[0]["start"] == datetime(2026, 1, 1, 12, tzinfo=timezone.utc)  # noqa: UP017
-    assert result[0]["state"] == 2.0  # noqa: PLR2004
-    assert result[0]["sum"] == 5.0  # noqa: PLR2004
+    assert [(r["start"], r["sum"]) for r in result] == [(noon, 5.0)]
+
+
+def test_new_session_in_an_imported_hour_is_added() -> None:
+    """A session in the same hour as an imported session doesn't lose energy."""
+    first = _session(
+        "s1", [("2026-01-01T10:00:00+00:00", 0.0), ("2026-01-01T10:20:00+00:00", 5.0)]
+    )
+    second = _session(
+        "s2",
+        [
+            ("2026-01-01T10:40:00+00:00", 0.0),
+            ("2026-01-01T11:00:00+00:00", 3.0),
+            ("2026-01-01T11:30:00+00:00", 4.0),
+        ],
+    )
+    imported = bucket_sessions_hourly([first], since=None, running_sum=0.0)
+
+    result = bucket_sessions_hourly(
+        [first, second],
+        since=first_session_hour([first, second]),
+        running_sum=0.0,
+        stored_hours=[r["start"] for r in imported],
+    )
+
+    assert [(r["start"].hour, r["sum"]) for r in result] == [(10, 8.0), (11, 12.0)]
+
+
+def test_late_session_raises_the_sum_of_later_hours() -> None:
+    """A session that arrives after a newer one is added in its own hour."""
+    late = _session(
+        "s1", [("2026-01-01T06:10:00+00:00", 0.0), ("2026-01-01T06:50:00+00:00", 2.0)]
+    )
+    newer = _session("s2", [("2026-01-01T10:10:00+00:00", 5.0)])
+
+    result = bucket_sessions_hourly([newer, late], since=None, running_sum=1.0)
+
+    assert [(r["start"].hour, r["sum"]) for r in result] == [(6, 3.0), (10, 8.0)]
+
+
+def test_stored_hour_without_energy_is_overwritten() -> None:
+    """The energy of a session that was voided after the import is removed."""
+    voided = _session("s1", [("2026-01-01T10:10:00+00:00", 5.0)])
+    voided["voided"] = True
+    ten = datetime(2026, 1, 1, 10, tzinfo=timezone.utc)  # noqa: UP017
+
+    result = bucket_sessions_hourly([voided], since=ten, running_sum=1.0, stored_hours=[ten])
+
+    assert [(r["start"], r["state"], r["sum"]) for r in result] == [(ten, 0.0, 1.0)]
+
+
+def test_first_session_hour() -> None:
+    """The first hour comes from the start time or the points, also if voided."""
+    session = _session("s1", [("2026-01-01T09:59:50+00:00", 0.0)])
+    session["startDateTime"] = "2026-01-01T10:00:01+00:00"
+    voided = {"voided": True, "startDateTime": "2026-01-01T07:30:00+00:00"}
+
+    assert first_session_hour([]) is None
+    assert first_session_hour([session]) == datetime(2026, 1, 1, 9, tzinfo=timezone.utc)  # noqa: UP017
+    assert first_session_hour([session, voided]) == datetime(2026, 1, 1, 7, tzinfo=timezone.utc)  # noqa: UP017
 
 
 def test_session_without_energy_details_falls_back_to_total() -> None:
@@ -172,7 +208,7 @@ def test_session_without_energy_details_falls_back_to_total() -> None:
         "energyDetails": [],
     }
 
-    result = bucket_sessions_hourly([session], after=None, running_sum=0.0)
+    result = bucket_sessions_hourly([session], since=None, running_sum=0.0)
 
     assert len(result) == 1
     assert result[0]["start"] == datetime(2026, 1, 1, 10, tzinfo=timezone.utc)  # noqa: UP017
@@ -184,7 +220,7 @@ def test_running_sum_carries_across_sessions() -> None:
     session1 = _session("s1", [("2026-01-01T10:10:00+00:00", 1.0)])
     session2 = _session("s2", [("2026-01-01T12:10:00+00:00", 2.0)])
 
-    result = bucket_sessions_hourly([session1, session2], after=None, running_sum=10.0)
+    result = bucket_sessions_hourly([session1, session2], since=None, running_sum=10.0)
 
     assert [r["sum"] for r in result] == [11.0, 13.0]
 
@@ -197,7 +233,7 @@ def test_voided_and_aborted_sessions_are_skipped() -> None:
     aborted["aborted"] = True
     real = _session("s3", [("2026-01-01T12:10:00+00:00", 3.0)])
 
-    result = bucket_sessions_hourly([voided, aborted, real], after=None, running_sum=0.0)
+    result = bucket_sessions_hourly([voided, aborted, real], since=None, running_sum=0.0)
 
     assert len(result) == 1
     assert result[0]["start"] == datetime(2026, 1, 1, 12, tzinfo=timezone.utc)  # noqa: UP017
@@ -217,7 +253,7 @@ def test_bucket_sessions_hourly_uses_camelcase_keys() -> None:
         "aborted": False,
     }
 
-    result = bucket_sessions_hourly([session], after=None, running_sum=0.0)
+    result = bucket_sessions_hourly([session], since=None, running_sum=0.0)
 
     assert len(result) == 1
     assert result[0]["state"] == 1.5  # noqa: PLR2004

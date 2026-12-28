@@ -79,3 +79,6 @@ ZAPTEC_STATISTICS_POLL_INTERVAL = 60 * 60
 
 ZAPTEC_STATISTICS_BACKFILL_DAYS = 730
 """How far back (in days) to backfill energy statistics on first import."""
+
+ZAPTEC_STATISTICS_LATE_DAYS = 7
+"""How late (in days) Zaptec can receive a session for it to still be imported."""

@@ -205,7 +205,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             zaptec_obj = zaptec[deviceid]
             if isinstance(zaptec_obj, Charger):
                 manager.statistics_coordinators[deviceid] = ZaptecStatisticsCoordinator(
-                    hass, entry=entry, charger=zaptec_obj
+                    hass, entry=entry, charger=zaptec_obj, name_prefix=manager.name_prefix
                 )
     else:
         _LOGGER.debug("Recorder not enabled; skipping energy-statistics import")
@@ -213,10 +213,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Initialize the coordinators
     for co in manager.all_coordinators:
         await co.async_config_entry_first_refresh()
-    # async_refresh (not async_config_entry_first_refresh): a failure on this
-    # secondary, Owner-only feed must not abort setup of the whole config entry.
-    for co in manager.statistics_coordinators.values():
-        await co.async_refresh()
 
     # Done setting up, change back to not log all updates. Having this enabled
     # will create a lot of debug log output.
@@ -273,6 +269,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     _LOGGER.debug("Deleting entity %s", ent.entity_id)
                     entity_registry.async_remove(ent.entity_id)
                 device_registry.async_remove_device(dev.id)
+
+    # Import the energy statistics in the background, as this can be slow
+    for co in manager.statistics_coordinators.values():
+        # Dummy listener to ensure the coordinator runs
+        co.async_add_listener(lambda: None)
+        entry.async_create_background_task(hass, co.async_refresh(), co.name)
 
     return True
 
