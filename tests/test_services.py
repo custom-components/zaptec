@@ -238,7 +238,21 @@ async def test_object_without_coordinator_raises(
     """A resolved zaptec object with no matching coordinator raises a HomeAssistantError."""
     del manager.device_coordinators[CHARGER_ID]
 
-    with pytest.raises(HomeAssistantError, match="is not available"):
+    with pytest.raises(HomeAssistantError, match=r"is not available$"):
+        await service_handle_stop_charging(make_call(hass, {"charger_id": CHARGER_ID}))
+
+
+async def test_untracked_charger_names_the_account_that_is_not_loaded(
+    hass: HomeAssistant, manager: ZaptecManager
+) -> None:
+    """A charger that the loaded account doesn't track may belong to the other account."""
+    del manager.device_coordinators[CHARGER_ID]
+    MockConfigEntry(domain=DOMAIN, title="Second account").add_to_hass(hass)
+
+    with pytest.raises(
+        HomeAssistantError,
+        match=r"is not available\. Zaptec accounts not loaded: Second account$",
+    ):
         await service_handle_stop_charging(make_call(hass, {"charger_id": CHARGER_ID}))
 
 
