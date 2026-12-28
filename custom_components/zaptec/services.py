@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable, Generator
 import logging
 from typing import TYPE_CHECKING
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -130,6 +131,16 @@ def _iter_managers(hass: HomeAssistant) -> Generator[ZaptecManager]:
             yield entry.runtime_data
 
 
+def _not_loaded_hint(hass: HomeAssistant) -> str:
+    """Return an error message suffix naming the zaptec accounts that aren't loaded."""
+    titles = [
+        entry.title
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.state is not ConfigEntryState.LOADED
+    ]
+    return f". Zaptec accounts not loaded: {', '.join(titles)}" if titles else ""
+
+
 def iter_objects[T](
     service_call: ServiceCall, mustbe: type[T]
 ) -> Generator[tuple[ZaptecUpdateCoordinator, T]]:
@@ -206,11 +217,13 @@ def iter_objects[T](
                 break
 
         if zaptec_object is None:
-            raise HomeAssistantError(f"Unable to find zaptec object for {err_device}")
+            raise HomeAssistantError(
+                f"Unable to find zaptec object for {err_device}{_not_loaded_hint(hass)}"
+            )
         if not isinstance(zaptec_object, mustbe):
             raise HomeAssistantError(f"{err_device} is not a {mustbe.__name__}")
         if coordinator is None:
-            raise HomeAssistantError(f"{err_device} is not available")
+            raise HomeAssistantError(f"{err_device} is not available{_not_loaded_hint(hass)}")
 
         yield coordinator, zaptec_object
 

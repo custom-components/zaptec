@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pyzaptec import Charger
@@ -85,6 +86,13 @@ async def test_setup_registers_all_services(hass: HomeAssistant, manager: Zaptec
         "limit_current",
         "send_command",
     }
+
+
+async def test_services_are_registered_without_config_entry(hass: HomeAssistant) -> None:
+    """The services don't depend on a config entry."""
+    assert await async_setup_component(hass, DOMAIN, {})
+
+    assert hass.services.has_service(DOMAIN, "stop_charging")
 
 
 async def test_setup_is_idempotent(hass: HomeAssistant, manager: ZaptecManager) -> None:
@@ -193,8 +201,29 @@ async def test_no_ids_specified_raises_with_missing_field(
 
 async def test_unknown_zaptec_object_raises(hass: HomeAssistant, manager: ZaptecManager) -> None:
     """A uid with no matching zaptec object raises a HomeAssistantError."""
-    with pytest.raises(HomeAssistantError, match="Unable to find zaptec object"):
+    with pytest.raises(HomeAssistantError, match=r"object for id charger_missing$"):
         await service_handle_stop_charging(make_call(hass, {"charger_id": "charger_missing"}))
+
+
+@pytest.mark.parametrize("target", ["charger_id", "device_id"])
+async def test_service_call_names_the_account_that_is_not_loaded(
+    hass: HomeAssistant,
+    manager: ZaptecManager,
+    mock_config_entry: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+    target: str,
+) -> None:
+    """The services survive an unload, and then say which account isn't loaded."""
+    device = device_registry.async_get_device_by_identifier(
+        (DOMAIN, CHARGER_ID), mock_config_entry.entry_id
+    )
+    ids = {"charger_id": CHARGER_ID, "device_id": device.id}
+    assert await hass.config_entries.async_unload(mock_config_entry.entry_id)
+
+    with pytest.raises(HomeAssistantError, match="Zaptec accounts not loaded: Mock Zaptec"):
+        await hass.services.async_call(
+            DOMAIN, "stop_charging", {target: ids[target]}, blocking=True
+        )
 
 
 async def test_wrong_object_type_raises(hass: HomeAssistant, manager: ZaptecManager) -> None:
