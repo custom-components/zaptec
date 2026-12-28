@@ -164,6 +164,11 @@ To develop both repositories locally with VS Code and uv:
    }
    ```
 
+When the development setup is done this way, you can use `uv run` to
+run commands, such as `uv run pytest` or `uv run ./scripts/test` in a
+terminal. It will load the correct virtual enviorment which is in sync with the
+project.
+
 ## Setting up the dev container
 
 1. Check out Zaptec at a suitable location
