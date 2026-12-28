@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 from homeassistant.exceptions import HomeAssistantError
+from pyzaptec import (
+    ZCONST,
+    InsufficientRoleError,
+    RequestConnectionError,
+    RequestError,
+    RequestTimeoutError,
+)
 
 from .const import DOMAIN
-from .zaptec.exceptions import RequestError
-from .zaptec.zconst import ZCONST
 
 # Zaptec error codes (see `ErrorCodes` in the API constants) that need wording
 # of their own because the API sends no Details along with them.
@@ -19,6 +24,23 @@ CODE_OPERATION_FAILED_DUE_TO_CHARGER_STATE = 538
 # shown verbatim rather than being attributed to the wrong mode.
 APM_IN_USE = "when using APM"
 SCHEDULED_IN_USE = "scheduled power management"
+
+
+def _client_reason(exc: Exception) -> str | None:
+    """Return the reason for an error that has no Zaptec error code.
+
+    The text of pyzaptec's request errors is not used, since it contains the
+    full URL or a dump of the response.
+    """
+    if isinstance(exc, (InsufficientRoleError, ValueError)):
+        return str(exc) or None
+    if isinstance(exc, RequestError):
+        return f"HTTP {int(exc.error_code)}"
+    if isinstance(exc, RequestTimeoutError):
+        return "request timed out"
+    if isinstance(exc, RequestConnectionError):
+        return "connection failed"
+    return None
 
 
 def api_call_error(exc: Exception, action: str) -> HomeAssistantError:
@@ -49,6 +71,9 @@ def api_call_error(exc: Exception, action: str) -> HomeAssistantError:
     elif code is not None:
         key = "api_error_code"
         placeholders["reason"] = ZCONST.type_error_code(code)
+    elif reason := _client_reason(exc):
+        key = "api_error_details"
+        placeholders["details"] = reason
     else:
         key = "api_error"
 

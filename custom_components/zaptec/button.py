@@ -9,11 +9,11 @@ from homeassistant import const
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from pyzaptec import Charger
 
 from .entity import ZaptecBaseEntity
 from .errors import api_call_error
 from .manager import ZaptecConfigEntry, ZaptecEntityDescription
-from .zaptec import Charger
 
 _LOGGER = logging.getLogger(__name__)
 

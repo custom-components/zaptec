@@ -14,11 +14,11 @@ from homeassistant.components.update import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from pyzaptec import Charger
 
 from .entity import ZaptecBaseEntity
 from .errors import api_call_error
 from .manager import ZaptecConfigEntry, ZaptecEntityDescription
-from .zaptec import Charger
 
 _LOGGER = logging.getLogger(__name__)
 

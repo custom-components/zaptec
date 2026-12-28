@@ -10,6 +10,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from pyzaptec import (
+    RETRYABLE_HTTP_STATUSES,
+    AuthenticationError,
+    Installation,
+    RequestConnectionError,
+    RequestError,
+    RequestTimeoutError,
+    Zaptec,
+    ZaptecApiError,
+)
 
 from .const import (
     CONF_CHARGERS,
@@ -26,16 +36,6 @@ from .const import (
 from .coordinator import ZaptecUpdateCoordinator, ZaptecUpdateOptions
 from .manager import ZaptecConfigEntry, ZaptecManager
 from .services import async_setup_services, async_unload_services
-from .zaptec import (
-    RETRYABLE_HTTP_STATUSES,
-    AuthenticationError,
-    Installation,
-    RequestConnectionError,
-    RequestError,
-    RequestTimeoutError,
-    Zaptec,
-    ZaptecApiError,
-)
 
 _LOGGER = logging.getLogger(__name__)
 

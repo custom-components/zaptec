@@ -3,10 +3,15 @@
 from http import HTTPStatus
 
 import pytest
+from pyzaptec import (
+    InsufficientRoleError,
+    RequestConnectionError,
+    RequestError,
+    RequestTimeoutError,
+)
 
 from custom_components.zaptec.const import DOMAIN
 from custom_components.zaptec.errors import api_call_error
-from custom_components.zaptec.zaptec.exceptions import RequestError
 
 
 def _request_error(zaptec_code: int | None, details: str | None = None) -> RequestError:
@@ -90,14 +95,26 @@ def test_unknown_zaptec_code_falls_back_to_the_decoded_name() -> None:
 
 
 @pytest.mark.parametrize(
-    "exc",
+    ("exc", "details"),
     [
-        RequestError("not found", HTTPStatus.NOT_FOUND),
-        ValueError("something else entirely"),
+        (ValueError("Must be between 0 and 32 amps"), "Must be between 0 and 32 amps"),
+        (InsufficientRoleError("Requires the Owner role"), "Requires the Owner role"),
+        (RequestError("POST to https://secret failed", HTTPStatus.FORBIDDEN), "HTTP 403"),
+        (RequestTimeoutError("Request to https://secret timed out"), "request timed out"),
+        (RequestConnectionError("Request to https://secret failed"), "connection failed"),
     ],
 )
-def test_errors_without_a_zaptec_code_use_the_plain_message(exc: Exception) -> None:
-    """Non-500 and non-API failures keep today's generic wording."""
+def test_reason_is_shown_without_a_zaptec_code(exc: Exception, details: str) -> None:
+    """Errors without a Zaptec code keep their reason, but never expose the URL."""
+    err = api_call_error(exc, "Set X")
+
+    assert err.translation_key == "api_error_details"
+    assert err.translation_placeholders == {"action": "Set X", "details": details}
+
+
+@pytest.mark.parametrize("exc", [KeyError("internal"), ValueError()])
+def test_errors_without_a_usable_reason_use_the_plain_message(exc: Exception) -> None:
+    """Unexpected exceptions and empty messages get the generic wording."""
     err = api_call_error(exc, "Set X")
 
     assert err.translation_key == "api_error"
