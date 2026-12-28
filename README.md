@@ -293,6 +293,13 @@ _"Deauthorize charging"_ is pressed.
 > *Authentication Type* set to **Native authentication** in Zaptec portal.
 
 
+## Templates
+
+Since 0.9 the _"x Installation"_ and _"x Charger"_ entities no longer have the
+Zaptec API data as attributes, so templates that read them no longer work. See
+[Changes from 0.8.x to 0.9.x](#changes-from-08x-to-09x).
+
+
 ## Diagnostics
 
 The integration supports downloading of diagnostics data. This can be reached
@@ -408,7 +415,10 @@ The mechanism for synchronizing HA entities with the Zaptec portal has been made
 more robust. It reduces the number of requests to Zaptec and fixes the issues
 of getting "429 Too many requests" -- especially on larger installations.
 
-The Circuit device type has been removed since it was not really used in HA.
+The Circuit device type has been removed since it was not really used in HA. The
+information in the old Circuit device is now included with the full data of the
+charger in the attributes of the `<name> Charger` diagnostics sensor. If you rely on
+this information, it can be retrieved using [Templates](#templates)
 
 The permanent cable lock has been changed to a Switch entity (from
 `lock.*_permanent_cable_lock` to `switch.*_permanent_cable_lock`). This is to conform
@@ -449,8 +459,9 @@ charger, and each provides different functionality.
 The previous zaptec entities were named `zaptec_charger_<uuid>`,
 `zaptec_installation_<uuid>` and `zaptec_circuit_<uuid>`. The full data were
 available as attributes in these objects, and they could be retrieved with
-the aid of manual templates. These attributes are no longer available (see
-[Changes from 0.8.x to 0.9.x](#changes-from-08x-to-09x)).
+the aid of manual templates. The same objects exist, but under the names
+`<name> Installer` and `<name> Charger` (see [Changes from 0.7.x to 0.8.x](#changes-from-07x-to-08x)
+for the new treatment of the Circuit level)
 
 
 [hellowlol-buymecoffee]: https://www.buymeacoffee.com/hellowlol1

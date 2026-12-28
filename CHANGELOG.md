@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.9
+## Next version
 
 Migration of the API facing parts of the integrating to a self contained
 package
@@ -8,6 +8,9 @@ package
   https://github.com/ha-zaptec-community/pyzaptec
 
 * CI, devcontainer and project setup
+* **Breaking:** Removed the state attributes from the `<name> Charger` and
+  `<name> Installation` diagnostics sensors (#388)
+* The charger's serial number is now shown on its device page (#388)
 
 ## 0.8.8
 
