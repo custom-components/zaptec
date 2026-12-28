@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.9
+## Next version
 
 Migration of the API facing parts of the integrating to a self contained
 package
@@ -8,6 +8,8 @@ package
   https://github.com/ha-zaptec-community/pyzaptec
 
 * CI, devcontainer and project setup
+* Move the tests to Home Assistant's test harness. They no longer need a Zaptec
+  login (#414)
 
 ## 0.8.8
 
