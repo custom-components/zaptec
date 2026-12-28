@@ -119,6 +119,43 @@ see the documentation for git on how to set that up.
 You can fork [pyzaptec](https://github.com/ha-zaptec-community/pyzaptec) in
 the same way if you want to contribute to the library.
 
+## Setting up VS Code
+
+To develop both repositories locally with VS Code and uv:
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and the
+   VS Code Python and Ruff extensions.
+
+2. Check out Zaptec and clone pyzaptec inside it (use your forks if contributing):
+
+       git clone https://github.com/custom-components/zaptec.git
+       cd zaptec
+       git clone https://github.com/ha-zaptec-community/pyzaptec.git
+
+   The repositories have separate Git histories. Commit and submit changes to
+   each repository separately.
+
+3. Uncomment `[tool.uv.workspace]` and `[tool.uv.sources]` at the end of
+   `pyproject.toml`. This tells uv to use the local pyzaptec checkout.
+
+4. Install the project and development dependencies:
+
+       uv sync --extra dev
+
+5. Open the Zaptec folder in VS Code and select its `.venv` Python interpreter.
+   Add these settings to `.vscode/settings.json`, preserving any existing
+   settings:
+
+   ```json
+   {
+       "ruff.configurationPreference": "filesystemFirst",
+       "ruff.importStrategy": "fromEnvironment",
+       "ruff.configuration": {
+           "respect-gitignore": false
+       }
+   }
+   ```
+
 ## Setting up the dev container
 
 1. Check out Zaptec at a suitable location
