@@ -27,11 +27,7 @@ def _backed_get(data: dict[str, Any]) -> Callable[..., Any]:
 def make_charger(
     data: dict[str, Any], *, installation: MagicMock | None = None, charging: bool = False
 ) -> MagicMock:
-    """Build a spec'd Charger double backed by `data`.
-
-    `model` is hardcoded rather than modeling `Charger.model`'s real
-    `ZCONST.serial_to_model` lookup — a deliberate simplification.
-    """
+    """Build a spec'd Charger double backed by `data`."""
     charger = MagicMock(spec=Charger)
     charger.id = data["id"]
     charger.name = data.get("name", "Mock Charger")
@@ -59,19 +55,13 @@ def make_installation(data: dict[str, Any], *, chargers: Iterable[MagicMock] = (
 
 @pytest.fixture
 def mock_zaptec() -> MagicMock:
-    """A spec'd Zaptec client seeded with one installation and one charger.
-
-    `__getitem__`/`__iter__`/`__contains__`/`__len__` are wired because `Zaptec`
-    is itself `Mapping[str, ZaptecBase]` in production, and real code (e.g.
-    `zaptec[deviceid]` in `__init__.py`/`coordinator.py`) indexes into it directly.
-    """
+    """A spec'd Zaptec client seeded with one installation and one charger."""
     installation = make_installation({"id": "inst-mock-1", "name": "Mock Home"})
     charger = make_charger(
         {
             "id": "chg-mock-1",
             "name": "Mock Charger",
             "device_id": "ZAP000001",
-            # Keys read by entities under test; extend as needed for coverage.
             "operating_mode": "Connected_Requesting",
             "charger_operation_mode": "Connected_Requesting",
         },
@@ -95,9 +85,7 @@ def mock_zaptec() -> MagicMock:
     zaptec.poll = AsyncMock(return_value=None)
     zaptec.show_all_updates = False
     zaptec.redact = MagicMock()
-    # Load-bearing, not incidental: __init__.py's startup debug-dump path does
-    # `message += manager.zaptec.redact.dumps()`, which setup_integration actually
-    # exercises. An unconfigured MagicMock here would raise TypeError on the +=.
+    # The startup debug dump appends this to a string
     zaptec.redact.dumps.return_value = ""
     return zaptec
 
@@ -116,12 +104,7 @@ def mock_config_entry() -> MockConfigEntry:
 async def setup_integration(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
 ) -> ZaptecManager:
-    """Set the integration up through the real async_setup, with a mocked client.
-
-    Patches `custom_components.zaptec.Zaptec` — where `__init__.py` looks the name
-    up, per unittest.mock's patch-at-the-lookup rule — not the original definition
-    in pyzaptec, which `__init__.py`'s own import wouldn't see patched.
-    """
+    """Set the integration up through the real async_setup, with a mocked client."""
     mock_config_entry.add_to_hass(hass)
     with patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec):
         assert await hass.config_entries.async_setup(mock_config_entry.entry_id)
