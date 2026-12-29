@@ -67,7 +67,7 @@ class ZaptecChargeSwitch(ZaptecSwitch):
         try:
             await self.zaptec_obj.command("resume_charging")
         except Exception as exc:
-            raise HomeAssistantError(f"Resuming charging failed: {exc}") from exc
+            raise HomeAssistantError("Resuming charging failed") from exc
 
         await self.trigger_poll()
 
@@ -82,7 +82,7 @@ class ZaptecChargeSwitch(ZaptecSwitch):
         try:
             await self.zaptec_obj.command("stop_charging_final")
         except Exception as exc:
-            raise HomeAssistantError(f"Stop/pausing charging failed: {exc}") from exc
+            raise HomeAssistantError("Stop/pausing charging failed") from exc
 
         await self.trigger_poll()
 
@@ -101,7 +101,7 @@ class ZaptecCableLockSwitch(ZaptecSwitch):
         try:
             await self.zaptec_obj.set_permanent_cable_lock(False)
         except Exception as exc:
-            raise HomeAssistantError(f"Removing permanent cable lock failed: {exc}") from exc
+            raise HomeAssistantError("Removing permanent cable lock failed") from exc
 
         await self.trigger_poll()
 
@@ -116,7 +116,7 @@ class ZaptecCableLockSwitch(ZaptecSwitch):
         try:
             await self.zaptec_obj.set_permanent_cable_lock(True)
         except Exception as exc:
-            raise HomeAssistantError(f"Setting permanent cable lock failed: {exc}") from exc
+            raise HomeAssistantError("Setting permanent cable lock failed") from exc
 
         await self.trigger_poll()
 

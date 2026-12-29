@@ -37,7 +37,7 @@ class ZaptecButton(ZaptecBaseEntity[Charger], ButtonEntity):
         try:
             await self.zaptec_obj.command(self.key)
         except Exception as exc:
-            raise HomeAssistantError(f"Running command '{self.key}' failed: {exc}") from exc
+            raise HomeAssistantError(f"Running command '{self.key}' failed") from exc
 
         await self.trigger_poll()
 
