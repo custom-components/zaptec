@@ -64,8 +64,6 @@ async def test_device_coordinator_switches_interval_when_charging(
     await charger_coord.async_refresh()
 
     assert charger_coord.update_interval == timedelta(seconds=ZAPTEC_POLL_INTERVAL_CHARGING)
-    # Also assert the relation directly, catching e.g. const.py setting
-    # CHARGING >= IDLE, which the equality asserts alone would miss.
     assert charger_coord.update_interval < idle_interval
 
     # The next poll follows the charging interval, not the already scheduled idle one
@@ -85,12 +83,7 @@ async def test_charging_update_interval_requires_charger_object(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
 ) -> None:
-    """Constructing a coordinator with a charging interval on a non-Charger object errors.
-
-    Skips `setup_integration` to hit the constructor-time guard directly: a
-    bare `manager=MagicMock()` auto-vivifies `self.zaptec` with no error before
-    the `isinstance(zaptec_object, Charger)` check runs.
-    """
+    """Constructing a coordinator with a charging interval on a non-Charger object errors."""
     mock_config_entry.add_to_hass(hass)
 
     with pytest.raises(ValueError, match="Charging update interval requires a Charger object"):
@@ -115,12 +108,7 @@ async def test_trigger_poll_is_noop_without_zaptec_object(
     mock_zaptec: MagicMock,
     enable_custom_integrations: None,
 ) -> None:
-    """trigger_poll() on a coordinator with no bound zaptec object does nothing.
-
-    `head_coordinator` is the one coordinator built with `zaptec_object=None`
-    (device coordinators always get a real Charger/Installation), satisfying
-    trigger_poll()'s no-op guard.
-    """
+    """trigger_poll() does nothing on the head coordinator, which has no zaptec object."""
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
 
     await manager.head_coordinator.trigger_poll()
@@ -161,19 +149,15 @@ async def test_trigger_poll_cancels_in_flight_task_and_reschedules(
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
     charger_coord = manager.device_coordinators["chg-mock-1"]
 
-    # Collapse the real delays to zero, keeping real asyncio.sleep(0) checkpoints so
-    # the eagerly-started background task actually suspends and can be cancelled mid-flight.
+    # Keep the real asyncio.sleep(), so the task suspends and can be cancelled
     monkeypatch.setattr(
         "custom_components.zaptec.coordinator.ZAPTEC_POLL_CHARGER_TRIGGER_DELAYS", [0, 0, 0]
     )
 
-    # HA's eager task factory runs the task immediately; it suspends at the
-    # first sleep(0) checkpoint and is left pending.
     await charger_coord.trigger_poll()
     first_task = charger_coord._trigger_task  # noqa: SLF001
     assert first_task is not None
 
-    # Second call sees the still-pending first task and cancels it before rescheduling.
     await charger_coord.trigger_poll()
     assert first_task.cancelled()
 
@@ -194,14 +178,7 @@ async def test_trigger_poll_triggers_child_charger_coordinators(
     enable_custom_integrations: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Polling an installation also triggers the poll sequence of its tracked chargers.
-
-    Patches `asyncio.sleep` globally, rather than the delays-list constant (as the
-    cancel/reschedule test does), just to reach the loop's first iteration fast —
-    installations use their own delay constant this test doesn't care about.
-    `charger_coord.trigger_poll` is mocked to isolate "parent calls child" from
-    the child's own trigger_poll logic (covered elsewhere).
-    """
+    """Polling an installation also triggers the poll sequence of its tracked chargers."""
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
     install_coord = manager.device_coordinators["inst-mock-1"]
     charger_coord = manager.device_coordinators["chg-mock-1"]
