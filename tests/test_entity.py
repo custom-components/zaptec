@@ -106,7 +106,7 @@ async def test_value_is_logged_only_when_it_changes(
     entity_id = _get_charger_mode_entity(hass)
     caplog.set_level(logging.DEBUG)
 
-    mock_zaptec.chargers[0].get.side_effect = {"charger_operation_mode": "Connected_Charging"}.get
+    mock_zaptec.chargers[0].get.side_effect = {"ChargerOperationMode": "Connected_Charging"}.get
     await coordinator.async_refresh()
     assert f"{entity_id}  =  'connected_charging'" in caplog.text
 

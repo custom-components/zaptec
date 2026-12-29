@@ -1,6 +1,6 @@
 """Zaptec testing configuration file."""
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -9,19 +9,9 @@ from homeassistant.core import HomeAssistant
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pyzaptec import Charger, Installation, Zaptec
-from pyzaptec.utils import to_under
 
 from custom_components.zaptec.const import DOMAIN
 from custom_components.zaptec.manager import ZaptecManager
-
-
-def _backed_get(data: dict[str, Any]) -> Callable[..., Any]:
-    """Return a `.get()` backed by `data`, with `ZaptecBase`'s key normalization."""
-
-    def _get(key: str, default: Any = None) -> Any:
-        return data.get(to_under(key), default)
-
-    return _get
 
 
 def make_charger(
@@ -29,11 +19,11 @@ def make_charger(
 ) -> MagicMock:
     """Build a spec'd Charger double backed by `data`."""
     charger = MagicMock(spec=Charger)
-    charger.id = data["id"]
-    charger.name = data.get("name", "Mock Charger")
+    charger.id = data["Id"]
+    charger.name = data.get("Name", "Mock Charger")
     charger.model = "Zaptec Charger"
-    charger.qual_id = f"Charger[{data['id'][-6:]}]"
-    charger.get.side_effect = _backed_get(data)
+    charger.qual_id = f"Charger[{data['Id'][-6:]}]"
+    charger.get.side_effect = data.get
     charger.is_charging.return_value = charging
     charger.installation = installation
     return charger
@@ -42,11 +32,11 @@ def make_charger(
 def make_installation(data: dict[str, Any], *, chargers: Iterable[MagicMock] = ()) -> MagicMock:
     """Build a spec'd Installation double backed by `data`."""
     install = MagicMock(spec=Installation)
-    install.id = data["id"]
-    install.name = data.get("name", "Mock Installation")
+    install.id = data["Id"]
+    install.name = data.get("Name", "Mock Installation")
     install.model = "Zaptec Installation"
-    install.qual_id = f"Installation[{data['id'][-6:]}]"
-    install.get.side_effect = _backed_get(data)
+    install.qual_id = f"Installation[{data['Id'][-6:]}]"
+    install.get.side_effect = data.get
     install.chargers = list(chargers)
     install.stream_main = AsyncMock(return_value=None)
     install.stream_close = AsyncMock(return_value=None)
@@ -56,14 +46,14 @@ def make_installation(data: dict[str, Any], *, chargers: Iterable[MagicMock] = (
 @pytest.fixture
 def mock_zaptec() -> MagicMock:
     """A spec'd Zaptec client seeded with one installation and one charger."""
-    installation = make_installation({"id": "inst-mock-1", "name": "Mock Home"})
+    installation = make_installation({"Id": "inst-mock-1", "Name": "Mock Home"})
     charger = make_charger(
         {
-            "id": "chg-mock-1",
-            "name": "Mock Charger",
-            "device_id": "ZAP000001",
-            "operating_mode": "Connected_Requesting",
-            "charger_operation_mode": "Connected_Requesting",
+            "Id": "chg-mock-1",
+            "Name": "Mock Charger",
+            "DeviceId": "ZAP000001",
+            "OperatingMode": "Connected_Requesting",
+            "ChargerOperationMode": "Connected_Requesting",
         },
         installation=installation,
         charging=False,

@@ -200,9 +200,9 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
         for coordinator, obj in iter_objects(service_call, Charger):
             _LOGGER.debug("  >> to %s", obj.id)
             try:
-                await obj.command("stop_charging_final")
+                await obj.command("StopChargingFinal")
             except Exception as exc:
-                raise HomeAssistantError(f"Command 'stop_charging_final' failed: {exc}") from exc
+                raise HomeAssistantError(f"Command 'StopChargingFinal' failed: {exc}") from exc
             await coordinator.trigger_poll()
 
     async def service_handle_resume_charging(service_call: ServiceCall) -> None:
@@ -214,9 +214,9 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
         for coordinator, obj in iter_objects(service_call, mustbe=Charger):
             _LOGGER.debug("  >> to %s", obj.id)
             try:
-                await obj.command("resume_charging")
+                await obj.command("ResumeCharging")
             except Exception as exc:
-                raise HomeAssistantError(f"Command 'resume_charging' failed: {exc}") from exc
+                raise HomeAssistantError(f"Command 'ResumeCharging' failed: {exc}") from exc
             await coordinator.trigger_poll()
 
     async def service_handle_authorize_charging(service_call: ServiceCall) -> None:
@@ -242,9 +242,9 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
         for coordinator, obj in iter_objects(service_call, mustbe=Charger):
             _LOGGER.debug("  >> to %s", obj.id)
             try:
-                await obj.command("deauthorize_and_stop")
+                await obj.command("DeauthorizeAndStop")
             except Exception as exc:
-                raise HomeAssistantError(f"Command 'deauthorize_and_stop' failed: {exc}") from exc
+                raise HomeAssistantError(f"Command 'DeauthorizeAndStop' failed: {exc}") from exc
             await coordinator.trigger_poll()
 
     async def service_handle_restart_charger(service_call: ServiceCall) -> None:
@@ -256,9 +256,9 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
         for coordinator, obj in iter_objects(service_call, mustbe=Charger):
             _LOGGER.debug("  >> to %s", obj.id)
             try:
-                await obj.command("restart_charger")
+                await obj.command("RestartCharger")
             except Exception as exc:
-                raise HomeAssistantError(f"Command 'restart_charger' failed: {exc}") from exc
+                raise HomeAssistantError(f"Command 'RestartCharger' failed: {exc}") from exc
             await coordinator.trigger_poll()
 
     async def service_handle_upgrade_firmware(service_call: ServiceCall) -> None:
@@ -270,9 +270,9 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
         for coordinator, obj in iter_objects(service_call, mustbe=Charger):
             _LOGGER.debug("  >> to %s", obj.id)
             try:
-                await obj.command("upgrade_firmware")
+                await obj.command("UpgradeFirmware")
             except Exception as exc:
-                raise HomeAssistantError(f"Command 'upgrade_firmware' failed: {exc}") from exc
+                raise HomeAssistantError(f"Command 'UpgradeFirmware' failed: {exc}") from exc
             await coordinator.trigger_poll()
 
     async def service_handle_limit_current(service_call: ServiceCall) -> None:

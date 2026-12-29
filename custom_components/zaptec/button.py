@@ -12,19 +12,19 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from pyzaptec import Charger
 
-from .entity import ZaptecBaseEntity
-from .manager import ZaptecConfigEntry, ZaptecEntityDescription
+from .entity import ZaptecBaseEntity, ZaptecEntityDescription
+from .manager import ZaptecConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class ZaptecButton(ZaptecBaseEntity[Charger], ButtonEntity):
+class ZaptecButton(ZaptecBaseEntity[Charger], ButtonEntity):  # type: ignore[misc]
     """Base class for Zaptec buttons."""
 
     @property
-    def available(self) -> bool:
+    def available(self) -> bool:  # type: ignore[reportIncompatibleMethodOverride]
         """Return True if entity is available."""
-        return super().available and self.zaptec_obj.is_command_valid(self.key)
+        return super().available and self.zaptec_obj.is_command_valid(self.zaptec_key)
 
     async def async_press(self) -> None:
         """Press the button."""
@@ -35,54 +35,60 @@ class ZaptecButton(ZaptecBaseEntity[Charger], ButtonEntity):
         )
 
         try:
-            await self.zaptec_obj.command(self.key)
+            await self.zaptec_obj.command(self.zaptec_key)
         except Exception as exc:
-            raise HomeAssistantError(f"Running command '{self.key}' failed") from exc
+            raise HomeAssistantError(f"Running command '{self.zaptec_key}' failed") from exc
 
         await self.trigger_poll()
 
 
 @dataclass(frozen=True, kw_only=True)
-class ZapButtonEntityDescription(ZaptecEntityDescription, ButtonEntityDescription):
+class ZaptecButtonEntityDescription(ZaptecEntityDescription, ButtonEntityDescription):
     """Class describing Zaptec button entities."""
 
 
 INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = []
 
 CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
-    ZapButtonEntityDescription(
+    ZaptecButtonEntityDescription(
         key="resume_charging",
+        zaptec_key="ResumeCharging",
         translation_key="resume_charging",
         icon="mdi:play-circle-outline",
         cls=ZaptecButton,
     ),
-    ZapButtonEntityDescription(
+    ZaptecButtonEntityDescription(
         key="stop_charging_final",
+        zaptec_key="StopChargingFinal",
         translation_key="stop_charging",
         icon="mdi:pause-circle-outline",
         cls=ZaptecButton,
     ),
-    ZapButtonEntityDescription(
+    ZaptecButtonEntityDescription(
         key="authorize_charge",
+        zaptec_key="AuthorizeCharge",
         translation_key="authorize_charge",
         icon="mdi:lock-check-outline",
         cls=ZaptecButton,
     ),
-    ZapButtonEntityDescription(
+    ZaptecButtonEntityDescription(
         key="deauthorize_and_stop",
+        zaptec_key="DeauthorizeAndStop",
         translation_key="deauthorize_and_stop",
         icon="mdi:lock-remove-outline",
         cls=ZaptecButton,
     ),
-    ZapButtonEntityDescription(
+    ZaptecButtonEntityDescription(
         key="restart_charger",
+        zaptec_key="RestartCharger",
         translation_key="restart_charger",
         entity_category=const.EntityCategory.CONFIG,
         icon="mdi:restart",
         cls=ZaptecButton,
     ),
-    ZapButtonEntityDescription(
+    ZaptecButtonEntityDescription(
         key="upgrade_firmware",
+        zaptec_key="UpgradeFirmware",
         translation_key="upgrade_firmware",
         entity_category=const.EntityCategory.CONFIG,
         icon="mdi:memory",

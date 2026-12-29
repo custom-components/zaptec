@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 import logging
 from typing import Any
 
 from homeassistant.core import callback
-from homeassistant.helpers.entity import DeviceInfo, EntityDescription
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from pyzaptec import MISSING, Missing, ZaptecBase
 
@@ -26,31 +28,41 @@ class KeyUnavailableError(Exception):
         self.key = key
 
 
+@dataclass(frozen=True, kw_only=True)
+class ZaptecEntityDescription(EntityDescription):
+    """Class describing Zaptec entities."""
+
+    zaptec_key: str
+    cls: type[ZaptecBaseEntity[Any]]
+
+
 class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
     CoordinatorEntity[ZaptecUpdateCoordinator]
 ):
     """Base class for Zaptec entities."""
 
     coordinator: ZaptecUpdateCoordinator
+    entity_description: ZaptecEntityDescription
     zaptec_obj: ZaptecObjectT
     _attr_has_entity_name = True
     _prev_value: Any = MISSING
     _prev_available: bool = True  # Assume the entity is available at start for logging
     _log_attribute: str | None = None
     """The attribute to log when the value changes."""
+    _log_zaptec_key: str | list[str] | None
 
     def __init__(
         self,
         coordinator: ZaptecUpdateCoordinator,
         zaptec_object: ZaptecObjectT,
-        description: EntityDescription,
+        description: ZaptecEntityDescription,
         device_info: DeviceInfo,
     ) -> None:
         """Initialize the Zaptec entity."""
         super().__init__(coordinator)
 
         self.zaptec_obj = zaptec_object
-        self.entity_description = description
+        self.entity_description = description  # pyright: ignore[reportIncompatibleVariableOverride]
         self._attr_unique_id = f"{zaptec_object.id}_{description.key}"
         self._attr_device_info = device_info
 
@@ -58,7 +70,7 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
         # this to change the default behavior. None means that the entity
         # doesn't use any attributes from Zaptec.
         if not hasattr(self, "_log_zaptec_key"):
-            self._log_zaptec_key = description.key
+            self._log_zaptec_key = description.zaptec_key
 
         # Call this last if the inheriting class needs to do some addition
         # initialization
@@ -108,10 +120,10 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
 
         """
         obj = self.zaptec_obj
-        key = key or self.key
+        key = key or self.zaptec_key
         for k in key.split("."):
             try:
-                obj = obj.get(k, default)
+                obj = obj.get(k, default)  # type: ignore[arg-type, assignment]
             except AttributeError:
                 # This means that obj doesn't have `.get()`, which indicates that obj isn't a
                 # a Mapping-like object.
@@ -197,6 +209,11 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
     def key(self) -> str:
         """Helper to retrieve the key from the entity description."""
         return self.entity_description.key
+
+    @property
+    def zaptec_key(self) -> str:
+        """Helper to retrieve the Zaptec key from the entity description."""
+        return self.entity_description.zaptec_key
 
     async def trigger_poll(self) -> None:
         """Trigger a poll for this entity."""

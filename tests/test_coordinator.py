@@ -188,7 +188,7 @@ async def test_trigger_poll_triggers_child_charger_coordinators(
     )
     charger_coord.trigger_poll = AsyncMock()
     # An untracked charger has no coordinator and must be skipped
-    mock_zaptec.installations[0].chargers.append(make_charger({"id": "chg-untracked"}))
+    mock_zaptec.installations[0].chargers.append(make_charger({"Id": "chg-untracked"}))
 
     await install_coord.trigger_poll()
     task = install_coord._trigger_task  # noqa: SLF001

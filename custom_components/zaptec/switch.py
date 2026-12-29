@@ -17,13 +17,13 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from pyzaptec import Charger
 
-from .entity import ZaptecBaseEntity
-from .manager import ZaptecConfigEntry, ZaptecEntityDescription
+from .entity import ZaptecBaseEntity, ZaptecEntityDescription
+from .manager import ZaptecConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class ZaptecSwitch(ZaptecBaseEntity[Charger], SwitchEntity):
+class ZaptecSwitch(ZaptecBaseEntity[Charger], SwitchEntity):  # type: ignore[misc]
     """Base class for Zaptec switches."""
 
     # What to log on entity update
@@ -45,7 +45,7 @@ class ZaptecChargeSwitch(ZaptecSwitch):
     @property
     def available(self) -> bool:
         """Return True if entity is available."""
-        command = "stop_charging_final" if self._attr_is_on else "resume_charging"
+        command = "StopChargingFinal" if self._attr_is_on else "ResumeCharging"
         return super().available and self.zaptec_obj.is_command_valid(command)
 
     @callback
@@ -65,7 +65,7 @@ class ZaptecChargeSwitch(ZaptecSwitch):
         )
 
         try:
-            await self.zaptec_obj.command("resume_charging")
+            await self.zaptec_obj.command("ResumeCharging")
         except Exception as exc:
             raise HomeAssistantError("Resuming charging failed") from exc
 
@@ -80,7 +80,7 @@ class ZaptecChargeSwitch(ZaptecSwitch):
         )
 
         try:
-            await self.zaptec_obj.command("stop_charging_final")
+            await self.zaptec_obj.command("StopChargingFinal")
         except Exception as exc:
             raise HomeAssistantError("Stop/pausing charging failed") from exc
 
@@ -122,21 +122,23 @@ class ZaptecCableLockSwitch(ZaptecSwitch):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ZapSwitchEntityDescription(ZaptecEntityDescription, SwitchEntityDescription):
+class ZaptecSwitchEntityDescription(ZaptecEntityDescription, SwitchEntityDescription):
     """Class describing Zaptec switch entities."""
 
 
 INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = []
 
 CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
-    ZapSwitchEntityDescription(
+    ZaptecSwitchEntityDescription(
         key="charger_operation_mode",
+        zaptec_key="ChargerOperationMode",
         translation_key="charger_operation_mode",
         device_class=SwitchDeviceClass.SWITCH,
         cls=ZaptecChargeSwitch,
     ),
-    ZapSwitchEntityDescription(
+    ZaptecSwitchEntityDescription(
         key="permanent_cable_lock",
+        zaptec_key="PermanentCableLock",
         translation_key="permanent_cable_lock",
         entity_category=EntityCategory.CONFIG,
         cls=ZaptecCableLockSwitch,

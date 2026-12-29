@@ -17,26 +17,26 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from pyzaptec import Charger
 
-from .entity import ZaptecBaseEntity
-from .manager import ZaptecConfigEntry, ZaptecEntityDescription
+from .entity import ZaptecBaseEntity, ZaptecEntityDescription
+from .manager import ZaptecConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class ZaptecUpdate(ZaptecBaseEntity[Charger], UpdateEntity):
+class ZaptecUpdate(ZaptecBaseEntity[Charger], UpdateEntity):  # type: ignore[misc]
     """Base class for Zaptec update entities."""
 
     # What to log on entity update
     _log_attribute = "_attr_installed_version"
     # This entity use several attributes from Zaptec
-    _log_zaptec_key: Final = ["firmware_current_version", "firmware_available_version"]
+    _log_zaptec_key: Final = ["FirmwareCurrentVersion", "FirmwareAvailableVersion"]  # type: ignore[misc]
 
     @callback
     def _update_from_zaptec(self) -> None:
         """Update the entity from Zaptec data."""
         # Called from ZaptecBaseEntity._handle_coordinator_update()
-        self._attr_installed_version = self._get_zaptec_value(key="firmware_current_version")
-        self._attr_latest_version = self._get_zaptec_value(key="firmware_available_version")
+        self._attr_installed_version = self._get_zaptec_value(key="FirmwareCurrentVersion")
+        self._attr_latest_version = self._get_zaptec_value(key="FirmwareAvailableVersion")
         self._attr_available = True
 
     async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
@@ -48,9 +48,9 @@ class ZaptecUpdate(ZaptecBaseEntity[Charger], UpdateEntity):
         )
 
         try:
-            await self.zaptec_obj.command("upgrade_firmware")
+            await self.zaptec_obj.command("UpgradeFirmware")
         except Exception as exc:
-            raise HomeAssistantError("Sending update firmware command failed") from exc
+            raise HomeAssistantError("Sending 'UpgradeFirmware' command failed") from exc
 
         await self.trigger_poll()
 
@@ -65,6 +65,7 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = []
 CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
     ZapUpdateEntityDescription(
         key="firmware_update",
+        zaptec_key="N/A",  # Unused
         translation_key="firmware_update",
         device_class=UpdateDeviceClass.FIRMWARE,
         entity_category=const.EntityCategory.CONFIG,
