@@ -77,6 +77,7 @@ async def test_setup_entry_creates_manager_and_entities(
     assert states, "expected at least one zaptec entity to be created"
 
 
+@pytest.mark.usefixtures("enable_custom_integrations")
 @pytest.mark.parametrize(
     ("err", "state", "reauth"),
     [
@@ -96,7 +97,6 @@ async def test_first_time_setup_maps_api_errors(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_zaptec: MagicMock,
-    enable_custom_integrations: None,
     err: Exception,
     state: ConfigEntryState,
     reauth: bool,
