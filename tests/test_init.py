@@ -52,7 +52,6 @@ async def test_setup_entry_creates_manager_and_entities(
     assert isinstance(manager, ZaptecManager)
     assert manager.zaptec is mock_zaptec
     assert set(manager.device_coordinators) == {"inst-mock-1", "chg-mock-1"}
-    # Matches because mock_zaptec seeds "Mock Charger"/"Mock Home", which HA
-    # slugifies into "mock..." entity_ids. Update if that seed naming changes.
+    # The names in mock_zaptec start with "Mock"
     states = [s for s in hass.states.async_all() if s.entity_id.split(".")[1].startswith("mock")]
     assert states, "expected at least one zaptec entity to be created"
