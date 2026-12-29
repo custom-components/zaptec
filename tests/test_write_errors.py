@@ -17,22 +17,44 @@ REASON = "requires the Owner or Service role"
 
 
 @pytest.mark.parametrize(
-    ("domain", "key", "service", "data", "method"),
+    ("devices", "domain", "key", "service", "data", "method"),
     [
-        ("number", "available_current", "set_value", {"value": 16}, "set_limit_current"),
         (
+            "installations",
+            "number",
+            "available_current",
+            "set_value",
+            {"value": 16},
+            "set_limit_current",
+        ),
+        (
+            "installations",
             "number",
             "three_to_one_phase_switch_current",
             "set_value",
             {"value": 16},
             "set_three_to_one_phase_switch_current",
         ),
-        ("number", "hmi_brightness", "set_value", {"value": 50}, "set_hmi_brightness"),
-        ("button", "restart_charger", "press", {}, "command"),
-        ("switch", "charger_operation_mode", "turn_on", {}, "command"),
-        ("switch", "charger_operation_mode", "turn_off", {}, "command"),
-        ("switch", "permanent_cable_lock", "turn_on", {}, "set_permanent_cable_lock"),
-        ("switch", "permanent_cable_lock", "turn_off", {}, "set_permanent_cable_lock"),
+        (
+            "chargers",
+            "number",
+            "hmi_brightness",
+            "set_value",
+            {"value": 50},
+            "set_hmi_brightness",
+        ),
+        ("chargers", "button", "restart_charger", "press", {}, "command"),
+        ("chargers", "switch", "charger_operation_mode", "turn_on", {}, "command"),
+        ("chargers", "switch", "charger_operation_mode", "turn_off", {}, "command"),
+        ("chargers", "switch", "permanent_cable_lock", "turn_on", {}, "set_permanent_cable_lock"),
+        (
+            "chargers",
+            "switch",
+            "permanent_cable_lock",
+            "turn_off",
+            {},
+            "set_permanent_cable_lock",
+        ),
     ],
 )
 async def test_failed_write_shows_the_reason(
@@ -40,6 +62,7 @@ async def test_failed_write_shows_the_reason(
     mock_config_entry: MockConfigEntry,
     mock_zaptec: MagicMock,
     enable_custom_integrations: None,
+    devices: str,
     domain: str,
     key: str,
     service: str,
@@ -53,7 +76,7 @@ async def test_failed_write_shows_the_reason(
         INSTALLATION_DATA | {"available_current": 16, "three_to_one_phase_switch_current": 16},
     )
     reseed(charger, CHARGER_DATA | {"hmi_brightness": 0.5, "permanent_cable_lock": False})
-    obj = installation if method in dir(installation) else charger
+    obj = getattr(mock_zaptec, devices)[0]
     getattr(obj, method).side_effect = InsufficientRoleError(REASON)
     await setup_integration(hass, mock_config_entry, mock_zaptec)
     entity_id = er.async_get(hass).async_get_entity_id(domain, DOMAIN, f"{obj.id}_{key}")

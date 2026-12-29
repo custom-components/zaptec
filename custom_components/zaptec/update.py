@@ -50,7 +50,7 @@ class ZaptecUpdate(ZaptecBaseEntity[Charger], UpdateEntity):
         try:
             await self.zaptec_obj.command("upgrade_firmware")
         except Exception as exc:
-            raise HomeAssistantError("Sending update firmware command failed") from exc
+            raise HomeAssistantError(f"Sending update firmware command failed: {exc}") from exc
 
         await self.trigger_poll()
 

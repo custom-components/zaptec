@@ -33,7 +33,7 @@ from .const import (
     ZAPTEC_POLL_INTERVAL_IDLE,
     ZAPTEC_POLL_INTERVAL_INFO,
 )
-from .coordinator import ZaptecUpdateCoordinator, ZaptecUpdateOptions
+from .coordinator import ZaptecUpdateCoordinator, ZaptecUpdateOptions, async_delete_role_issues
 from .manager import ZaptecConfigEntry, ZaptecManager
 from .services import async_setup_services, async_unload_services
 
@@ -194,6 +194,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             ),
         )
 
+    async_delete_role_issues(hass, entry.entry_id, keep=tracked_devices)
+
     # Initialize the coordinators
     for co in manager.all_coordinators:
         await co.async_config_entry_first_refresh()
@@ -294,6 +296,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ZaptecConfigEntry) -> b
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     await async_unload_services(hass)
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ZaptecConfigEntry) -> None:
+    """Clean up after the config entry is removed."""
+    async_delete_role_issues(hass, entry.entry_id)
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

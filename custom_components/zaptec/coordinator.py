@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import timedelta
 import logging
@@ -37,6 +38,19 @@ class ZaptecUpdateOptions:
     tracked_devices: set[str]
     poll_args: dict[str, bool]
     zaptec_object: ZaptecBase | None
+
+
+def async_delete_role_issues(
+    hass: HomeAssistant, entry_id: str, *, keep: Collection[str] = ()
+) -> None:
+    """Delete the entry's role issues, except for the installation ids in `keep`."""
+    for domain, issue_id in list(ir.async_get(hass).issues):
+        if (
+            domain == DOMAIN
+            and f"_role_{entry_id}_" in issue_id
+            and not issue_id.endswith(tuple(keep))
+        ):
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 
 class ZaptecUpdateCoordinator(DataUpdateCoordinator[None]):
@@ -139,8 +153,9 @@ class ZaptecUpdateCoordinator(DataUpdateCoordinator[None]):
             return
 
         name = str(installation.get("name", installation.qual_id))
-        issue_id = f"insufficient_role_{installation.id}"
-        charger_issue_id = f"insufficient_charger_role_{installation.id}"
+        suffix = f"{self.config_entry.entry_id}_{installation.id}"
+        issue_id = f"insufficient_role_{suffix}"
+        charger_issue_id = f"insufficient_charger_role_{suffix}"
 
         if has_write_role(roles) is False:
             ir.async_delete_issue(self.hass, DOMAIN, charger_issue_id)
@@ -153,14 +168,18 @@ class ZaptecUpdateCoordinator(DataUpdateCoordinator[None]):
 
         ir.async_delete_issue(self.hass, DOMAIN, issue_id)
 
-        # The role is unknown (None) until the charger's info has been polled
-        restricted = sorted(
-            str(charger.get("name", charger.qual_id))
+        access = [
+            (
+                str(charger.get("name", charger.qual_id)),
+                has_write_role(cast("str | None", charger.get("current_user_roles"))),
+            )
             for charger in installation.chargers
-            if has_write_role(cast("str | None", charger.get("current_user_roles"))) is False
-        )
+            if charger.id in self.manager.tracked_devices
+        ]
+        restricted = sorted(name for name, allowed in access if allowed is False)
         if not restricted:
-            ir.async_delete_issue(self.hass, DOMAIN, charger_issue_id)
+            if all(allowed for _, allowed in access):
+                ir.async_delete_issue(self.hass, DOMAIN, charger_issue_id)
             return
 
         self._create_role_issue(
