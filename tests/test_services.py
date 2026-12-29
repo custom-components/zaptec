@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -96,7 +97,7 @@ async def test_services_are_registered_without_config_entry(hass: HomeAssistant)
 
 
 async def test_setup_is_idempotent(hass: HomeAssistant, manager: ZaptecManager) -> None:
-    """Calling async_setup_services again (e.g. a second config entry) re-registers nothing."""
+    """Calling async_setup_services again re-registers nothing."""
     stop_charging_before = hass.services.async_services()[DOMAIN]["stop_charging"]
 
     await async_setup_services(hass)
@@ -271,7 +272,9 @@ async def test_resolves_across_multiple_config_entries(
     other_manager.zaptec = {other_charger_id: other_charger}
     other_manager.device_coordinators = {other_charger_id: other_coordinator}
 
-    other_entry = MockConfigEntry(domain=DOMAIN, title="Second account")
+    other_entry = MockConfigEntry(
+        domain=DOMAIN, title="Second account", state=ConfigEntryState.LOADED
+    )
     other_entry.add_to_hass(hass)
     other_entry.runtime_data = other_manager
 
@@ -296,7 +299,9 @@ async def test_resolves_to_the_account_that_tracks_the_charger(
     other_manager.zaptec = {CHARGER_ID: other_charger}
     other_manager.device_coordinators = {CHARGER_ID: other_coordinator}
 
-    other_entry = MockConfigEntry(domain=DOMAIN, title="Second account")
+    other_entry = MockConfigEntry(
+        domain=DOMAIN, title="Second account", state=ConfigEntryState.LOADED
+    )
     other_entry.add_to_hass(hass)
     other_entry.runtime_data = other_manager
 
@@ -307,16 +312,25 @@ async def test_resolves_to_the_account_that_tracks_the_charger(
     charger.command.assert_not_awaited()
 
 
-async def test_unloaded_config_entry_without_runtime_data_is_skipped(
-    hass: HomeAssistant, charger: MagicMock
+async def test_account_that_failed_to_load_is_not_used(
+    hass: HomeAssistant, manager: ZaptecManager
 ) -> None:
-    """An entry with no runtime_data (never set up) is skipped, not crashed on."""
-    other_entry = MockConfigEntry(domain=DOMAIN, title="Not set up")
+    """A manager left behind by a failed setup gets no commands."""
+    other_charger = MagicMock(spec=Charger)
+    other_charger.command = AsyncMock()
+    other_manager = MagicMock()
+    other_manager.zaptec = {"chg-mock-2": other_charger}
+
+    other_entry = MockConfigEntry(
+        domain=DOMAIN, title="Second account", state=ConfigEntryState.SETUP_ERROR
+    )
     other_entry.add_to_hass(hass)
+    other_entry.runtime_data = other_manager
 
-    await service_handle_stop_charging(make_call(hass, {"charger_id": CHARGER_ID}))
+    with pytest.raises(HomeAssistantError, match="Zaptec accounts not loaded: Second account"):
+        await service_handle_stop_charging(make_call(hass, {"charger_id": "chg-mock-2"}))
 
-    charger.command.assert_awaited_once_with("stop_charging_final")
+    other_charger.command.assert_not_awaited()
 
 
 # ---------------------------------------------------------------------------

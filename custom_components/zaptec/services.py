@@ -126,9 +126,8 @@ def _get_as_set(service_call: ServiceCall, key: str) -> set[str]:
 
 def _iter_managers(hass: HomeAssistant) -> Generator[ZaptecManager]:
     """Yield the manager for every currently loaded zaptec config entry."""
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        if hasattr(entry, "runtime_data"):
-            yield entry.runtime_data
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        yield entry.runtime_data
 
 
 def _not_loaded_hint(hass: HomeAssistant) -> str:
@@ -146,9 +145,7 @@ def iter_objects[T](
 ) -> Generator[tuple[ZaptecUpdateCoordinator, T]]:
     """Resolve the devices/entities targeted by a service call to zaptec objects.
 
-    Devices are looked up across every loaded zaptec config entry, not just
-    one, so a service call still resolves correctly when multiple Zaptec
-    accounts are configured.
+    Searches all loaded zaptec config entries.
     """
     hass = service_call.hass
     ent_reg = er.async_get(hass)

@@ -76,12 +76,7 @@ PLATFORMS = [
 
 
 async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
-    """Set up the zaptec integration's services.
-
-    Called once at Home Assistant startup, independent of how many zaptec
-    config entries exist, so services are available regardless of which
-    (or how many) accounts are configured.
-    """
+    """Register the services, shared by all config entries."""
     await async_setup_services(hass)
     return True
 
