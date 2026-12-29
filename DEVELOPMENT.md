@@ -50,6 +50,14 @@ This is a collection of guidelines that should be considered when working with:
 - Use the HA quality scale guidelines:
   https://developers.home-assistant.io/docs/core/integration-quality-scale/rules
 
+## Documentation
+
+- Update `CHANGELOG.md` and fill in a short entry of the change under
+  "next version".
+
+- If the feature touches the user, update the main user development manual in
+  `README.md`.
+
 ## Linting and formatting
 
 The codebase in this project should be aligned with the formatting and linting
@@ -118,6 +126,48 @@ see the documentation for git on how to set that up.
 
 You can fork [pyzaptec](https://github.com/ha-zaptec-community/pyzaptec) in
 the same way if you want to contribute to the library.
+
+## Setting up VS Code
+
+To develop both repositories locally with VS Code and uv:
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and the
+   VS Code Python and Ruff extensions.
+
+2. Check out Zaptec and clone pyzaptec inside it (use your forks if contributing):
+
+       git clone https://github.com/custom-components/zaptec.git
+       cd zaptec
+       git clone https://github.com/ha-zaptec-community/pyzaptec.git
+
+   The repositories have separate Git histories. Commit and submit changes to
+   each repository separately.
+
+3. Uncomment `[tool.uv.workspace]` and `[tool.uv.sources]` at the end of
+   `pyproject.toml`. This tells uv to use the local pyzaptec checkout.
+
+4. Install the project and development dependencies:
+
+       uv sync --extra dev
+
+5. Open the Zaptec folder in VS Code and select its `.venv` Python interpreter.
+   Add these settings to `.vscode/settings.json`, preserving any existing
+   settings:
+
+   ```json
+   {
+       "ruff.configurationPreference": "filesystemFirst",
+       "ruff.importStrategy": "fromEnvironment",
+       "ruff.configuration": {
+           "respect-gitignore": false
+       }
+   }
+   ```
+
+When the development setup is done this way, you can use `uv run` to
+run commands, such as `uv run pytest` or `uv run ./scripts/test` in a
+terminal. It will load the correct virtual enviorment which is in sync with the
+project.
 
 ## Setting up the dev container
 
@@ -210,6 +260,58 @@ authoritative instructions, see the
 HA requires [95% coverage](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/test-coverage/)
 for all core integration modules, and while HACS doesn't have the same
 requirements, reaching this level is still a goal for this integration.
+
+## pyzaptec version in CI
+
+> [!IMPORTANT]
+> The GitHub CI will use `main` of pyzaptec for testing in a PR, regardless of
+> what version is pinned in `pyproject.toml`.
+
+The tests and mypy in `validate.yml` use the `main` branch of pyzaptec, so a PR
+can use pyzaptec features that aren't released yet. If a PR needs unreleased
+pyzaptec code, say so in the PR, and update the version once it's released.
+
+CI fails if PyPI has a newer pyzaptec release than the pinned version. It won't
+detect that the integration needs code which isn't in the pinned version until
+mypy errors fail CI, tracked in
+[#479](https://github.com/custom-components/zaptec/issues/479). mypy in the
+"Draft release" workflow can then report missing or changed APIs, but changes in
+behavior are still only caught by tests.
+
+The "Monitor compatibility" workflow runs the same validation on `master` every
+week, to catch breakage from new changes in pyzaptec `main` or Home Assistant.
+It can also be run manually.
+
+## Releasing
+
+Don't create releases or tags by hand. The "Draft release" workflow validates
+with the published pyzaptec version first, so a failing check leaves nothing to
+undo.
+
+1. Release pyzaptec if needed.
+
+2. Merge a release PR which updates:
+   * The pyzaptec version in `manifest.json` and `pyproject.toml`
+   * The integration version in `manifest.json`, `pyproject.toml` and `const.py`
+   * `CHANGELOG.md`
+
+3. Run the workflow on `master`, either from
+   **Actions → Draft release → Run workflow** on GitHub, or with:
+
+       gh workflow run release.yml -R custom-components/zaptec --ref master
+
+   If all checks pass, it creates a draft release named after the version in
+   `manifest.json`, with `zaptec.zip` attached. Versions like `1.0.0b1` are
+   marked as pre-releases.
+
+4. Open the draft on the
+   [Releases page](https://github.com/custom-components/zaptec/releases), edit
+   the notes and press **Publish release**. This creates the tag, and makes the
+   release available to users.
+
+If a check fails, fix it in a PR and run the workflow again. To redo a draft,
+delete it first. Running the workflow on another branch only runs the checks,
+which can be used to check a release PR before merging it.
 
 ## Checking Home Assistant requirement constraints
 
