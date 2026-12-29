@@ -8,6 +8,9 @@ package
   https://github.com/ha-zaptec-community/pyzaptec
 
 * CI, devcontainer and project setup
+* CI tests with the `main` version of pyzaptec, except for releases (#476)
+* Releases are validated and drafted by the "Draft release" workflow
+* A weekly run validates against the latest pyzaptec `main` and Home Assistant
 * **Breaking:** Removed the state attributes from the `<name> Charger` and
   `<name> Installation` diagnostics sensors (#388)
 * The charger's serial number is now shown on its device page (#388)
