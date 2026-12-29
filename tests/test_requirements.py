@@ -28,3 +28,11 @@ def test_manifest_and_pyproject_pin_the_same_versions() -> None:
 
     assert pyzaptec_pins
     assert pyzaptec_pins <= requirements <= dependencies
+
+
+def test_pyzaptec_is_not_overridden_by_a_remote_source() -> None:
+    """A git or url source could be tested instead of the published version."""
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    source = pyproject.get("tool", {}).get("uv", {}).get("sources", {}).get("pyzaptec", {})
+
+    assert not {"git", "url"} & set(source)

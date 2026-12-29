@@ -2,7 +2,7 @@ name: Validate
 
 on:
   workflow_dispatch:
-  workflow_call:  # Used by release.yml
+  workflow_call:  # Used by release.yml and monitor-requirements.yaml
     inputs:
       published-pyzaptec:
         description: Test with the published pyzaptec instead of its main branch
@@ -110,17 +110,7 @@ jobs:
           cd ${{ github.workspace }}
           uv run scripts/check_requirements.py --current-ha-dev
 
-      - uses: dorny/paths-filter@fbd0ab8f3e69293af611ebaee6363fc25e6d187d # v4.0.1
-        id: changes
-        with:
-          filters: |
-            requirement_files:
-              - 'custom_components/zaptec/manifest.json'
-              - 'hacs.json'
-              - 'scripts/check_requirements.py'
-
-      - name: Check minimum HA version for releases, or if requirements or checker changed
-        if: inputs.published-pyzaptec || steps.changes.outputs.requirement_files == 'true'
+      - name: Check HA versions down to the minimum
         # Only the minimum-version check fetches GitHub tags.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

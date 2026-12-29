@@ -218,10 +218,15 @@ can use pyzaptec features that aren't released yet. CI doesn't notice if the
 pinned version is too old. If a PR needs unreleased pyzaptec code, say so in the
 PR, and update the version once it's released.
 
+The "Monitor compatibility" workflow runs the same validation on `master` every
+week, to catch breakage from new changes in pyzaptec `main` or Home Assistant.
+It can also be run manually.
+
 ## Releasing
 
-Don't create releases or tags by hand. The "Release" workflow validates with the
-published pyzaptec version first, so a failing check leaves nothing to undo.
+Don't create releases or tags by hand. The "Draft release" workflow validates
+with the published pyzaptec version first, so a failing check leaves nothing to
+undo.
 
 1. Release pyzaptec if needed.
 
@@ -230,8 +235,8 @@ published pyzaptec version first, so a failing check leaves nothing to undo.
    * The integration version in `manifest.json`, `pyproject.toml` and `const.py`
    * `CHANGELOG.md`
 
-3. Run the workflow on `master`, either from **Actions → Release → Run workflow**
-   on GitHub, or with:
+3. Run the workflow on `master`, either from
+   **Actions → Draft release → Run workflow** on GitHub, or with:
 
        gh workflow run release.yml -R custom-components/zaptec --ref master
 

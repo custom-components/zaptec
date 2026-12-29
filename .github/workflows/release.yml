@@ -1,4 +1,4 @@
-name: Release
+name: Draft release
 
 on:
   workflow_dispatch:  # Creates a draft release on master, only validates on other branches
