@@ -9,6 +9,9 @@
 * **Breaking:** Minimum supported Home Assistant version is now 2026.8 (#447)
 * Enforced a 6 A minimum for the charger minimum-current setting and improved setting-error messages (#429)
 * Fixed charging commands failing when `FinalStopActive` is missing (#467; ha-zaptec-community/pyzaptec#6)
+* Settings and commands fail with a clear error when the Zaptec account lacks the
+  Owner or Service role, and a repair issue names the installation or chargers
+  (#426; ha-zaptec-community/pyzaptec#11)
 * Expanded the supported Pydantic range and updated its minimum version (#451, #470)
 * Fixed broken Zaptec help links in the README (#463)
 * Improved Home Assistant dependency compatibility checks and rate-limit handling (#469)

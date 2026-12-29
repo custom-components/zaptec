@@ -67,7 +67,7 @@ class ZaptecAvailableCurrentNumber(ZaptecNumber[Installation]):
         try:
             await self.zaptec_obj.set_limit_current(availableCurrent=value)
         except Exception as exc:
-            raise HomeAssistantError(f"Set current limit to {value} failed") from exc
+            raise HomeAssistantError(f"Set current limit to {value} failed: {exc}") from exc
 
         await self.trigger_poll()
 
@@ -84,7 +84,7 @@ class ZaptecThreeToOnePhaseSwitchCurrent(ZaptecNumber[Installation]):
             await self.zaptec_obj.set_three_to_one_phase_switch_current(value)
         except Exception as exc:
             raise HomeAssistantError(
-                f"Setting three to one phase switch current to {value} failed"
+                f"Setting three to one phase switch current to {value} failed: {exc}"
             ) from exc
 
         await self.trigger_poll()
@@ -136,7 +136,7 @@ class ZaptecHmiBrightness(ZaptecNumber[Charger]):
         try:
             await self.zaptec_obj.set_hmi_brightness(value / 100)
         except Exception as exc:
-            raise HomeAssistantError(f"Set HmiBrightness to {value} failed") from exc
+            raise HomeAssistantError(f"Set HmiBrightness to {value} failed: {exc}") from exc
 
         await self.trigger_poll()
 

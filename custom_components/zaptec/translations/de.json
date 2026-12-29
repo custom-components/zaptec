@@ -210,5 +210,15 @@
         "no_devices_found": {
             "message": "Keine Zaptec-Installationen oder -Ladegeräte für das Konto {username} gefunden. Prüfe über Neu konfigurieren, ob dies das richtige Zaptec-Konto ist und ob die ausgewählten Ladegeräte noch existieren."
         }
+    },
+    "issues": {
+        "insufficient_charger_role": {
+            "title": "Eingeschränkter Zugriff auf Ladegeräte in {installation_name}",
+            "description": "Das von dieser Integration verwendete Zaptec-Konto hat für die folgenden Ladegeräte in der Installation „{installation_name}“ nicht die Rolle Owner oder Service: {chargers}. Um ihre Einstellungen zu ändern oder ihnen Befehle wie einen Neustart zu senden, ist die Rolle Owner oder Service erforderlich.\n\nUm diese Bedienelemente nutzen zu können, gib diesem Konto im Zaptec Portal Owner- oder Service-Zugriff auf diese Ladegeräte."
+        },
+        "insufficient_role": {
+            "title": "Eingeschränkter Zugriff auf {installation_name}",
+            "description": "Das von dieser Integration verwendete Zaptec-Konto hat für die Installation „{installation_name}“ nur die folgende(n) Rolle(n): {role}. Um den verfügbaren Strom oder den Strom für die Umschaltung von 3 auf 1 Phase zu ändern, ist die Rolle Owner oder Service erforderlich.\n\nUm diese Bedienelemente nutzen zu können, gib diesem Konto im Zaptec Portal Owner- oder Service-Zugriff auf diese Installation."
+        }
     }
 }

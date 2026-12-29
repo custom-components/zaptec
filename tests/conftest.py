@@ -24,6 +24,22 @@ def _backed_get(data: dict[str, Any]) -> Callable[..., Any]:
     return _get
 
 
+def reseed(obj: MagicMock, data: dict[str, Any]) -> None:
+    """Replace the data behind a double built by `make_charger`/`make_installation`."""
+    obj.get.side_effect = _backed_get(data)
+
+
+INSTALLATION_DATA = {"id": "inst-mock-1", "name": "Mock Home"}
+
+CHARGER_DATA = {
+    "id": "chg-mock-1",
+    "name": "Mock Charger",
+    "device_id": "ZAP000001",
+    "operating_mode": "Connected_Requesting",
+    "charger_operation_mode": "Connected_Requesting",
+}
+
+
 def make_charger(
     data: dict[str, Any], *, installation: MagicMock | None = None, charging: bool = False
 ) -> MagicMock:
@@ -56,18 +72,8 @@ def make_installation(data: dict[str, Any], *, chargers: Iterable[MagicMock] = (
 @pytest.fixture
 def mock_zaptec() -> MagicMock:
     """A spec'd Zaptec client seeded with one installation and one charger."""
-    installation = make_installation({"id": "inst-mock-1", "name": "Mock Home"})
-    charger = make_charger(
-        {
-            "id": "chg-mock-1",
-            "name": "Mock Charger",
-            "device_id": "ZAP000001",
-            "operating_mode": "Connected_Requesting",
-            "charger_operation_mode": "Connected_Requesting",
-        },
-        installation=installation,
-        charging=False,
-    )
+    installation = make_installation(INSTALLATION_DATA)
+    charger = make_charger(CHARGER_DATA, installation=installation, charging=False)
     installation.chargers = [charger]
 
     objects = {installation.id: installation, charger.id: charger}
