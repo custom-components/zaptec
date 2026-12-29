@@ -7,15 +7,15 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
 import pytest
-
-from custom_components.zaptec import _config_entry_error, async_setup_entry
-from custom_components.zaptec.zaptec.exceptions import (
+from pyzaptec.exceptions import (
     AuthenticationError,
     RequestConnectionError,
     RequestError,
     RequestRetryError,
     RequestTimeoutError,
 )
+
+from custom_components.zaptec import _config_entry_error, async_setup_entry
 
 
 @pytest.mark.parametrize(

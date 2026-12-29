@@ -1,0 +1,149 @@
+name: Validate
+
+on:
+  workflow_dispatch:
+  workflow_call:  # Used by release.yml and monitor-requirements.yaml
+    inputs:
+      published-pyzaptec:
+        description: Test with the published pyzaptec instead of its main branch
+        type: boolean
+        default: false
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  hassfest: # https://developers.home-assistant.io/blog/2020/04/16/hassfest
+    name: Hassfest validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Run hassfest validation
+        uses: home-assistant/actions/hassfest@master
+
+  hacs: # https://github.com/hacs/action
+    name: HACS validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run HACS validation
+        uses: hacs/action@main
+        with:
+          category: integration
+
+  lint-ruff:
+    name: Ruff validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Run ruff format
+        uses: astral-sh/ruff-action@278981a28ce3188b1e39527901f38254bf3aac89 # v4.1.0
+        with:
+          args: format --diff
+          src: "."
+
+      - name: Run ruff check
+        uses: astral-sh/ruff-action@278981a28ce3188b1e39527901f38254bf3aac89 # v4.1.0
+        with:
+          args: check
+          src: "."
+
+  lint-mypy:
+    name: Mypy validation
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # Make an anchor "&python-versions" that can be accessed with "*python-versions"
+        python-version: &python-versions ["3.14"]
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install the latest version of uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install requirements
+        run: |
+          uv sync --extra dev
+
+      - name: Use the main version of pyzaptec
+        if: ${{ !inputs.published-pyzaptec }}
+        run: |
+          uv pip install "pyzaptec @ git+https://github.com/ha-zaptec-community/pyzaptec@main" \
+            -c .venv/lib/python*/site-packages/homeassistant/package_constraints.txt
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"  # Keep "uv run" from restoring the published version
+
+      - name: Run mypy tests
+        run: |
+          uv run mypy custom_components/zaptec
+        continue-on-error: true  # This is to be removed when the mypy errors have been fixed
+
+  manifest-requirements:
+    name: Manifest requirements validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install the latest version of uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: '3.14'
+
+      - name: Install requirements
+        run: |
+          uv sync --extra dev
+
+      - name: Check manifest requirements against latest HA dev branch
+        run: |
+          cd ${{ github.workspace }}
+          uv run scripts/check_requirements.py --current-ha-dev
+
+      - name: Check HA versions down to the minimum
+        # Only the minimum-version check fetches GitHub tags.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd ${{ github.workspace }}
+          uv run scripts/check_requirements.py --minimum-ha-version
+
+  tests:
+    name: Unit testing
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: *python-versions
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install the latest version of uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install requirements
+        run: |
+          uv sync --extra dev
+
+      - name: Use the main version of pyzaptec
+        if: ${{ !inputs.published-pyzaptec }}
+        run: |
+          uv pip install "pyzaptec @ git+https://github.com/ha-zaptec-community/pyzaptec@main" \
+            -c .venv/lib/python*/site-packages/homeassistant/package_constraints.txt
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"  # Keep "uv run" from restoring the published version
+
+      - name: Run testsuite
+        run: |
+          uv run pytest

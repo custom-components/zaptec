@@ -1,5 +1,21 @@
 # Changelog
 
+## Next version
+
+* Migration of the API facing parts of the integrating to a self contained
+  package (#467)
+
+    https://github.com/ha-zaptec-community/pyzaptec
+
+* CI, devcontainer and project setup fixes (#470)
+* Replaces via_device with via_device_id to avoid deprecation warning (#447)
+* CI tests with the `main` version of pyzaptec, except for releases (#476)
+* Releases are validated and drafted by the "Draft release" workflow (#477)
+* A weekly run validates against the latest pyzaptec `main` and Home Assistant (#477)
+* **Breaking:** Removed the state attributes from the `<name> Charger` and
+  `<name> Installation` diagnostics sensors (#388)
+* The charger's serial number is now shown on its device page (#388)
+
 ## 0.8.8
 
 This is a maintenance release fixing a lot of minor issues.
@@ -22,15 +38,17 @@ increasing the test coverage.
 Shoutout to @rhammen for taking the initiative to fix many of the issues
 in the integration, making it more robust.
 
-#### NOTE
-The Zaptec HA integration is moving! As we are not in full control of the repo
-where it is located now, we will migrate to a new location where we are better
-set up to maintain the integration.
-
-  https://github.com/ha-zaptec-community/ha-zaptec
-
-When this will happen is not yet clear, but if you have trouble finding the
-integration in the old location, this is the one to try.
+> [!NOTE]
+> **The Zaptec HA integration is moving!**
+>
+> As we are not in full control of the repo
+> where it is located now, we will migrate to a new location where we are better
+> set up to maintain the integration.
+>
+>   https://github.com/ha-zaptec-community/ha-zaptec
+>
+> When this will happen is not yet clear, but if you have trouble finding the
+> integration in the old location, this is the one to try.
 
 ## 0.8.7
 

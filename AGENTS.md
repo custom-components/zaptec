@@ -17,9 +17,13 @@ The integration runs on Home Assistant, which is a python 3 ecosystem. These gui
 
 ## Development Commands
 
-- Run "python3" in current virtual environment to ensure the correct Python version is used for testing.
+- Run `uv run` in current virtual environment to ensure the correct Python version is used for testing.
 - When entering a new environment or worktree, run `scripts/setup` to set up the virtual environment with all development dependencies (pylint, pre-commit hooks, etc.). This is required before committing. If uv reports that no download was found for the required Python version, the environment is running an outdated version of uv; upgrade it with `curl -LsSf https://astral.sh/uv/install.sh | sh` and run `script/setup` again.
-- After finishing a code session, run `uv run prek run --all-files` to check for linting and formatting issues.
+
+## Documentation
+
+- PRs shall update `CHANGELOG.md` and fill in a short entry of the change under "next version".
+- PRs shall have entries in `README.md` if it touches end-user functionality.
 
 ## Python Syntax Notes
 
