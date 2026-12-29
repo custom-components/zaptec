@@ -2,6 +2,7 @@
 
 ## Next version
 
+* Temporary Zaptec API and retry errors during initial setup now trigger automatic retries (#465)
 * Migration of the API facing parts of the integrating to a self contained
   package (#467)
 
