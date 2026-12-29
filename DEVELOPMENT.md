@@ -261,6 +261,48 @@ HA requires [95% coverage](https://developers.home-assistant.io/docs/core/integr
 for all core integration modules, and while HACS doesn't have the same
 requirements, reaching this level is still a goal for this integration.
 
+## pyzaptec version in CI
+
+The tests and mypy in `validate.yml` use the `main` branch of pyzaptec, so a PR
+can use pyzaptec features that aren't released yet. CI doesn't notice if the
+pinned version is too old. If a PR needs unreleased pyzaptec code, say so in the
+PR, and update the version once it's released.
+
+The "Monitor compatibility" workflow runs the same validation on `master` every
+week, to catch breakage from new changes in pyzaptec `main` or Home Assistant.
+It can also be run manually.
+
+## Releasing
+
+Don't create releases or tags by hand. The "Draft release" workflow validates
+with the published pyzaptec version first, so a failing check leaves nothing to
+undo.
+
+1. Release pyzaptec if needed.
+
+2. Merge a release PR which updates:
+   * The pyzaptec version in `manifest.json` and `pyproject.toml`
+   * The integration version in `manifest.json`, `pyproject.toml` and `const.py`
+   * `CHANGELOG.md`
+
+3. Run the workflow on `master`, either from
+   **Actions → Draft release → Run workflow** on GitHub, or with:
+
+       gh workflow run release.yml -R custom-components/zaptec --ref master
+
+   If all checks pass, it creates a draft release named after the version in
+   `manifest.json`, with `zaptec.zip` attached. Versions like `1.0.0b1` are
+   marked as pre-releases.
+
+4. Open the draft on the
+   [Releases page](https://github.com/custom-components/zaptec/releases), edit
+   the notes and press **Publish release**. This creates the tag, and makes the
+   release available to users.
+
+If a check fails, fix it in a PR and run the workflow again. To redo a draft,
+delete it first. Running the workflow on another branch only runs the checks,
+which can be used to check a release PR before merging it.
+
 ## Checking Home Assistant requirement constraints
 
 Activate the project's virtual environment first. The checker uses manifest

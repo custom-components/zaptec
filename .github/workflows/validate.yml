@@ -2,6 +2,12 @@ name: Validate
 
 on:
   workflow_dispatch:
+  workflow_call:  # Used by release.yml and monitor-requirements.yaml
+    inputs:
+      published-pyzaptec:
+        description: Test with the published pyzaptec instead of its main branch
+        type: boolean
+        default: false
   push:
     branches:
       - master
@@ -71,6 +77,13 @@ jobs:
         run: |
           uv sync --extra dev
 
+      - name: Use the main version of pyzaptec
+        if: ${{ !inputs.published-pyzaptec }}
+        run: |
+          uv pip install "pyzaptec @ git+https://github.com/ha-zaptec-community/pyzaptec@main" \
+            -c .venv/lib/python*/site-packages/homeassistant/package_constraints.txt
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"  # Keep "uv run" from restoring the published version
+
       - name: Run mypy tests
         run: |
           uv run mypy custom_components/zaptec
@@ -97,17 +110,7 @@ jobs:
           cd ${{ github.workspace }}
           uv run scripts/check_requirements.py --current-ha-dev
 
-      - uses: dorny/paths-filter@fbd0ab8f3e69293af611ebaee6363fc25e6d187d # v4.0.1
-        id: changes
-        with:
-          filters: |
-            requirement_files:
-              - 'custom_components/zaptec/manifest.json'
-              - 'hacs.json'
-              - 'scripts/check_requirements.py'
-
-      - name: Check minimum HA version if requirements or checker changed
-        if: steps.changes.outputs.requirement_files == 'true'
+      - name: Check HA versions down to the minimum
         # Only the minimum-version check fetches GitHub tags.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -133,6 +136,13 @@ jobs:
       - name: Install requirements
         run: |
           uv sync --extra dev
+
+      - name: Use the main version of pyzaptec
+        if: ${{ !inputs.published-pyzaptec }}
+        run: |
+          uv pip install "pyzaptec @ git+https://github.com/ha-zaptec-community/pyzaptec@main" \
+            -c .venv/lib/python*/site-packages/homeassistant/package_constraints.txt
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"  # Keep "uv run" from restoring the published version
 
       - name: Run testsuite
         run: |
