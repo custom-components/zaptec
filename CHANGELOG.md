@@ -8,7 +8,7 @@
     https://github.com/ha-zaptec-community/pyzaptec
 
 * CI, devcontainer and project setup fixes (#470)
-* Fix via_device_id deprecation warning (#447)
+* Replaces via_device with via_device_id to avoid deprecation warning (#447)
 * **Breaking:** Removed the state attributes from the `<name> Charger` and
   `<name> Installation` diagnostics sensors (#388)
 * The charger's serial number is now shown on its device page (#388)
