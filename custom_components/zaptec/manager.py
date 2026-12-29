@@ -158,12 +158,16 @@ class ZaptecManager:
 
     def _device_fields(self, zaptec_obj: ZaptecBase) -> dict[str, Any]:
         """Return the device fields shared by all entities of a Zaptec object."""
-        return {
+        fields: dict[str, Any] = {
             "manufacturer": MANUFACTURER,
             "identifiers": {(DOMAIN, zaptec_obj.id)},
             "model": zaptec_obj.model,
             "name": self.name_prefix + zaptec_obj.name,
         }
+        if isinstance(zaptec_obj, Charger):
+            # The Zaptec app shows the device id as the charger's serial number
+            fields["serial_number"] = zaptec_obj.get("DeviceId")
+        return fields
 
     def create_entities_from_descriptions(
         self,

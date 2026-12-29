@@ -9,6 +9,9 @@
 
 * CI, devcontainer and project setup fixes (#470)
 * Fix via_device_id deprecation warning (#447)
+* **Breaking:** Removed the state attributes from the `<name> Charger` and
+  `<name> Installation` diagnostics sensors (#388)
+* The charger's serial number is now shown on its device page (#388)
 
 ## 0.8.8
 
