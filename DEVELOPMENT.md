@@ -210,9 +210,9 @@ To develop both repositories locally with VS Code and uv:
 
        uv sync --extra dev
 
-5. Open the Zaptec folder in VS Code and select its `.venv` Python interpreter.
-   Add these settings to `.vscode/settings.json`, preserving any existing
-   settings:
+5. **Optional**: Open the Zaptec folder in VS Code and select its `.venv` Python
+   interpreter. Add these settings to `.vscode/settings.json`, preserving any
+   existing settings:
 
    ```json
    {
