@@ -2,6 +2,8 @@
 
 ## Next version
 
+* Report exhausted API retries as a connection error, not invalid credentials,
+  when selecting chargers during configuration.
 * Temporary Zaptec API and retry errors during initial setup now trigger automatic retries (#465)
 * Migration of the API facing parts of the integrating to a self contained
   package (#467)
