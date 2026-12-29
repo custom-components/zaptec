@@ -14,7 +14,7 @@ developing the integration.
 > See [project structure](#project-structure).
 >
 > Without a local checkout, setup installs a published version. To develop both
-> repositories, see [setting up the dev container](#setting-up-the-dev-container).
+> repositories, see [setting up VS Code](#setting-up-vs-code).
 > The repositories have separate tests; see [running tests](#running-tests).
 >
 > This separation follows
