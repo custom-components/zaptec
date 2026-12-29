@@ -1,53 +1,46 @@
 name: Release
 
 on:
-  workflow_dispatch:  # Only runs the tests, to check before publishing a release
-  release:
-    types:
-      - published
+  workflow_dispatch:  # Creates a draft release on master, only validates on other branches
 
 permissions: {}
 
 jobs:
-  tests:
-    name: Unit testing with the published pyzaptec
-    runs-on: ubuntu-latest
+  validate:
+    name: Validate
+    uses: ./.github/workflows/validate.yml
     permissions:
       contents: read
-    steps:
-      - name: Checkout the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+    with:
+      published-pyzaptec: true
 
-      - name: Install the latest version of uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          python-version: '3.14'
-
-      - name: Install requirements
-        run: |
-          uv sync --extra dev
-
-      - name: Run testsuite
-        run: |
-          uv run pytest
-
-  release:
-    name: Release
-    needs: tests
-    if: github.event_name == 'release'
+  draft:
+    name: Create draft release
+    needs: validate
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
       - name: ZIP the integration directory
         run: |
           cd ${{ github.workspace }}/custom_components/zaptec
           zip zaptec.zip -r ./
 
-      - name: Upload the ZIP file to the release
-        uses: softprops/action-gh-release@718ea10b132b3b2eba29c1007bb80653f286566b # v3.0.1
-        with:
-          files: ${{ github.workspace }}/custom_components/zaptec/zaptec.zip
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version custom_components/zaptec/manifest.json)
+          tag="v$version"
+          if gh release view "$tag" > /dev/null 2>&1 || [[ -n $(git ls-remote --tags origin "refs/tags/$tag") ]]; then
+            echo "::error::Release or tag $tag already exists"
+            exit 1
+          fi
+          prerelease=false
+          [[ $version =~ [0-9](a|b|rc)[0-9]+$ ]] && prerelease=true
+          gh release create "$tag" custom_components/zaptec/zaptec.zip \
+            --draft --prerelease=$prerelease --target "$GITHUB_SHA" --title "$tag" --generate-notes

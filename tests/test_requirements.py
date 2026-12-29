@@ -1,10 +1,20 @@
-"""Tests for the pinned requirements."""
+"""Tests for the versions and pinned requirements."""
 
 import json
 from pathlib import Path
 import tomllib
 
+from custom_components.zaptec.const import VERSION
+
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_integration_versions_match() -> None:
+    """The release is named from manifest.json, so the other versions must agree."""
+    manifest = json.loads((ROOT / "custom_components/zaptec/manifest.json").read_text())
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
+
+    assert manifest["version"] == pyproject["project"]["version"] == VERSION
 
 
 def test_manifest_and_pyproject_pin_the_same_versions() -> None:

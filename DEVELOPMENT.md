@@ -218,15 +218,35 @@ can use pyzaptec features that aren't released yet. CI doesn't notice if the
 pinned version is too old. If a PR needs unreleased pyzaptec code, say so in the
 PR, and update the version once it's released.
 
-A release must work with the published version set in `manifest.json` and
-`pyproject.toml`:
+## Releasing
 
-1. Release pyzaptec if needed, and update the version in both files.
+Don't create releases or tags by hand. The "Release" workflow validates with the
+published pyzaptec version first, so a failing check leaves nothing to undo.
 
-2. Run the "Release" workflow manually. This only runs the tests with the
-   published version; it doesn't publish anything.
+1. Release pyzaptec if needed.
 
-3. Publish the release. This runs the same tests again.
+2. Merge a release PR which updates:
+   * The pyzaptec version in `manifest.json` and `pyproject.toml`
+   * The integration version in `manifest.json`, `pyproject.toml` and `const.py`
+   * `CHANGELOG.md`
+
+3. Run the workflow on `master`, either from **Actions → Release → Run workflow**
+   on GitHub, or with:
+
+       gh workflow run release.yml -R custom-components/zaptec --ref master
+
+   If all checks pass, it creates a draft release named after the version in
+   `manifest.json`, with `zaptec.zip` attached. Versions like `1.0.0b1` are
+   marked as pre-releases.
+
+4. Open the draft on the
+   [Releases page](https://github.com/custom-components/zaptec/releases), edit
+   the notes and press **Publish release**. This creates the tag, and makes the
+   release available to users.
+
+If a check fails, fix it in a PR and run the workflow again. To redo a draft,
+delete it first. Running the workflow on another branch only runs the checks,
+which can be used to check a release PR before merging it.
 
 ## Checking Home Assistant requirement constraints
 
