@@ -271,10 +271,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 device_registry.async_remove_device(dev.id)
 
     # Import the energy statistics in the background, as this can be slow
-    for co in manager.statistics_coordinators.values():
+    for stats_co in manager.statistics_coordinators.values():
         # Dummy listener to ensure the coordinator runs
-        entry.async_on_unload(co.async_add_listener(lambda: None))
-        entry.async_create_background_task(hass, co.async_refresh(), co.name)
+        entry.async_on_unload(stats_co.async_add_listener(lambda: None))
+        entry.async_create_background_task(hass, stats_co.async_refresh(), stats_co.name)
 
     return True
 
