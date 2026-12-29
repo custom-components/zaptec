@@ -1,13 +1,14 @@
 """Tests for custom_components.zaptec.__init__."""
 
 from http import HTTPStatus
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
 import pytest
-from pyzaptec.exceptions import (
+from pytest_homeassistant.common import MockConfigEntry
+from pyzaptec import (
     AuthenticationError,
     RequestConnectionError,
     RequestError,
@@ -15,7 +16,9 @@ from pyzaptec.exceptions import (
     RequestTimeoutError,
 )
 
-from custom_components.zaptec import _config_entry_error, async_setup_entry
+from custom_components.zaptec import _config_entry_error
+from custom_components.zaptec.manager import ZaptecManager
+from tests.conftest import setup_integration
 
 
 @pytest.mark.parametrize(
@@ -57,47 +60,55 @@ def test_config_entry_error_mapping(err: Exception, expected: type[Exception]) -
     assert isinstance(_config_entry_error(err), expected)
 
 
+async def test_setup_entry_creates_manager_and_entities(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_zaptec: MagicMock,
+    enable_custom_integrations: None,
+) -> None:
+    """A full setup wires up the manager and registers at least one entity."""
+    manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
+
+    assert isinstance(manager, ZaptecManager)
+    assert manager.zaptec is mock_zaptec
+    assert set(manager.device_coordinators) == {"inst-mock-1", "chg-mock-1"}
+    # The names in mock_zaptec start with "Mock"
+    states = [s for s in hass.states.async_all() if s.entity_id.split(".")[1].startswith("mock")]
+    assert states, "expected at least one zaptec entity to be created"
+
+
 @pytest.mark.parametrize(
-    ("err", "expected"),
+    ("err", "state", "reauth"),
     [
-        pytest.param(RequestTimeoutError("slow"), ConfigEntryNotReady, id="timeout"),
-        pytest.param(RequestConnectionError("down"), ConfigEntryNotReady, id="connection"),
         pytest.param(
-            RequestRetryError("500 retries"), ConfigEntryNotReady, id="retries-exhausted"
+            RequestRetryError("exhausted"), ConfigEntryState.SETUP_RETRY, False, id="retry"
         ),
-        pytest.param(
-            RequestError("unavailable", HTTPStatus.SERVICE_UNAVAILABLE),
-            ConfigEntryNotReady,
-            id="http-503",
-        ),
-        pytest.param(AuthenticationError("expired"), ConfigEntryAuthFailed, id="auth-error"),
+        pytest.param(AuthenticationError("bad"), ConfigEntryState.SETUP_ERROR, True, id="auth"),
         pytest.param(
             RequestError("forbidden", HTTPStatus.FORBIDDEN),
-            ConfigEntryError,
-            id="http-403",
+            ConfigEntryState.SETUP_ERROR,
+            False,
+            id="permanent",
         ),
     ],
 )
-@pytest.mark.asyncio
 async def test_first_time_setup_maps_api_errors(
-    err: Exception, expected: type[Exception]
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_zaptec: MagicMock,
+    enable_custom_integrations: None,
+    err: Exception,
+    state: ConfigEntryState,
+    reauth: bool,
 ) -> None:
-    """Transient Zaptec API errors during first_time_setup raise ConfigEntryNotReady."""
-    entry = SimpleNamespace(
-        entry_id="test-entry",
-        data={CONF_USERNAME: "user@example.com", CONF_PASSWORD: "secret"},
-    )
-    fake_zaptec = MagicMock()
-    fake_zaptec.login = AsyncMock()
+    """API errors while building the hierarchy give the right config entry state."""
+    mock_zaptec.build.side_effect = err
+    mock_config_entry.add_to_hass(hass)
 
-    with (
-        patch("custom_components.zaptec.remove_deprecated_entities"),
-        patch("custom_components.zaptec.async_get_clientsession", return_value=MagicMock()),
-        patch("custom_components.zaptec.Zaptec", return_value=fake_zaptec),
-        patch(
-            "custom_components.zaptec.ZaptecManager.first_time_setup",
-            new=AsyncMock(side_effect=err),
-        ),
-        pytest.raises(expected),
-    ):
-        await async_setup_entry(MagicMock(), entry)  # type: ignore[arg-type]
+    with patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec):
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    mock_zaptec.build.assert_awaited_once()
+    assert mock_config_entry.state is state
+    assert any(mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH})) is reauth

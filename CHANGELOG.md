@@ -6,15 +6,22 @@
   when selecting chargers during configuration.
 * Temporary Zaptec API and retry errors during initial setup now trigger automatic retries (#465)
 * Migration of the API facing parts of the integrating to a self contained
-  package (#467)
-
-    https://github.com/ha-zaptec-community/pyzaptec
-
+  package https://github.com/ha-zaptec-community/pyzaptec (#467)
 * CI, devcontainer and project setup fixes (#470)
 * Replaces via_device with via_device_id to avoid deprecation warning (#447)
+* **Breaking:** Minimum supported Home Assistant version is now 2026.8 (#447)
+* Enforced a 6 A minimum for the charger minimum-current setting and improved setting-error messages (#429)
+* Fixed charging commands failing when `FinalStopActive` is missing (#467; ha-zaptec-community/pyzaptec#6)
+* Expanded the supported Pydantic range and updated its minimum version (#451, #470)
+* Fixed broken Zaptec help links in the README (#463)
+* Improved Home Assistant dependency compatibility checks and rate-limit handling (#469)
+* Added retries for temporary service-unavailable errors in dependency checks (#471)
+* Expanded development setup documentation and updated contributor guidance (#474)
 * CI tests with the `main` version of pyzaptec, except for releases (#476)
 * Releases are validated and drafted by the "Draft release" workflow (#477)
 * A weekly run validates against the latest pyzaptec `main` and Home Assistant (#477)
+* Move the tests to Home Assistant's test harness. They no longer need a Zaptec
+  login (#414)
 * **Breaking:** Removed the state attributes from the `<name> Charger` and
   `<name> Installation` diagnostics sensors (#388)
 * The charger's serial number is now shown on its device page (#388)
