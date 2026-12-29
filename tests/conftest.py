@@ -19,7 +19,7 @@ def _backed_get(data: dict[str, Any]) -> Callable[..., Any]:
     """Return a `.get()` backed by `data`, with `ZaptecBase`'s key normalization."""
 
     def _get(key: str, default: Any = None) -> Any:
-        return data.get(to_under(key), default)
+        return {to_under(k): v for k, v in data.items()}.get(to_under(key), default)
 
     return _get
 
@@ -29,14 +29,14 @@ def reseed(obj: MagicMock, data: dict[str, Any]) -> None:
     obj.get.side_effect = _backed_get(data)
 
 
-INSTALLATION_DATA = {"id": "inst-mock-1", "name": "Mock Home"}
+INSTALLATION_DATA = {"Id": "inst-mock-1", "Name": "Mock Home"}
 
 CHARGER_DATA = {
-    "id": "chg-mock-1",
-    "name": "Mock Charger",
-    "device_id": "ZAP000001",
-    "operating_mode": "Connected_Requesting",
-    "charger_operation_mode": "Connected_Requesting",
+    "Id": "chg-mock-1",
+    "Name": "Mock Charger",
+    "DeviceId": "ZAP000001",
+    "OperatingMode": "Connected_Requesting",
+    "ChargerOperationMode": "Connected_Requesting",
 }
 
 
@@ -45,11 +45,11 @@ def make_charger(
 ) -> MagicMock:
     """Build a spec'd Charger double backed by `data`."""
     charger = MagicMock(spec=Charger)
-    charger.id = data["id"]
-    charger.name = data.get("name", "Mock Charger")
-    charger.model = "Zaptec Charger"
-    charger.qual_id = f"Charger[{data['id'][-6:]}]"
     charger.get.side_effect = _backed_get(data)
+    charger.id = charger.get("Id")
+    charger.name = charger.get("Name", "Mock Charger")
+    charger.model = "Zaptec Charger"
+    charger.qual_id = f"Charger[{charger.id[-6:]}]"
     charger.is_charging.return_value = charging
     charger.installation = installation
     return charger
@@ -58,11 +58,11 @@ def make_charger(
 def make_installation(data: dict[str, Any], *, chargers: Iterable[MagicMock] = ()) -> MagicMock:
     """Build a spec'd Installation double backed by `data`."""
     install = MagicMock(spec=Installation)
-    install.id = data["id"]
-    install.name = data.get("name", "Mock Installation")
-    install.model = "Zaptec Installation"
-    install.qual_id = f"Installation[{data['id'][-6:]}]"
     install.get.side_effect = _backed_get(data)
+    install.id = install.get("Id")
+    install.name = install.get("Name", "Mock Installation")
+    install.model = "Zaptec Installation"
+    install.qual_id = f"Installation[{install.id[-6:]}]"
     install.chargers = list(chargers)
     install.stream_main = AsyncMock(return_value=None)
     install.stream_close = AsyncMock(return_value=None)

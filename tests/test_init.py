@@ -75,11 +75,11 @@ async def test_role_issues_are_removed_with_the_entry(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
 ) -> None:
     """A reload keeps an ignored issue, removing the entry deletes only its own."""
-    reseed(mock_zaptec.installations[0], INSTALLATION_DATA | {"current_user_roles": "User"})
+    reseed(mock_zaptec.installations[0], INSTALLATION_DATA | {"CurrentUserRoles": "User"})
     await setup_integration(hass, mock_config_entry, mock_zaptec)
     registry = ir.async_get(hass)
-    issue_id = f"insufficient_role_mock_entry_1_{INSTALLATION_DATA['id']}"
-    other_id = f"insufficient_role_other_entry_{INSTALLATION_DATA['id']}"
+    issue_id = f"insufficient_role_mock_entry_1_{INSTALLATION_DATA['Id']}"
+    other_id = f"insufficient_role_other_entry_{INSTALLATION_DATA['Id']}"
     _create_issue(hass, other_id)
     ir.async_ignore_issue(hass, DOMAIN, issue_id, ignore=True)
 

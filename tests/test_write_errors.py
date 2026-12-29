@@ -73,9 +73,9 @@ async def test_failed_write_shows_the_reason(
     installation, charger = mock_zaptec.installations[0], mock_zaptec.chargers[0]
     reseed(
         installation,
-        INSTALLATION_DATA | {"available_current": 16, "three_to_one_phase_switch_current": 16},
+        INSTALLATION_DATA | {"AvailableCurrent": 16, "ThreeToOnePhaseSwitchCurrent": 16},
     )
-    reseed(charger, CHARGER_DATA | {"hmi_brightness": 0.5, "permanent_cable_lock": False})
+    reseed(charger, CHARGER_DATA | {"HmiBrightness": 0.5, "PermanentCableLock": False})
     obj = getattr(mock_zaptec, devices)[0]
     getattr(obj, method).side_effect = InsufficientRoleError(REASON)
     await setup_integration(hass, mock_config_entry, mock_zaptec)

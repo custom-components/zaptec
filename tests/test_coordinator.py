@@ -207,7 +207,7 @@ async def test_trigger_poll_triggers_child_charger_coordinators(
     charger_coord.trigger_poll.assert_awaited_once()
 
 
-ISSUE_ID = f"insufficient_role_mock_entry_1_{INSTALLATION_DATA['id']}"
+ISSUE_ID = f"insufficient_role_mock_entry_1_{INSTALLATION_DATA['Id']}"
 
 
 async def test_insufficient_role_creates_repair_issue(
@@ -217,7 +217,7 @@ async def test_insufficient_role_creates_repair_issue(
     enable_custom_integrations: None,
 ) -> None:
     """A User-only installation gets a Repair issue after the first poll."""
-    reseed(mock_zaptec.installations[0], INSTALLATION_DATA | {"current_user_roles": "User"})
+    reseed(mock_zaptec.installations[0], INSTALLATION_DATA | {"CurrentUserRoles": "User"})
 
     await setup_integration(hass, mock_config_entry, mock_zaptec)
 
@@ -239,9 +239,9 @@ async def test_repeated_polls_preserve_an_ignored_repair_issue(
 ) -> None:
     """Polling again while the role is still insufficient keeps the user's "Ignore"."""
     installation = mock_zaptec.installations[0]
-    reseed(installation, INSTALLATION_DATA | {"current_user_roles": "User"})
+    reseed(installation, INSTALLATION_DATA | {"CurrentUserRoles": "User"})
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
-    coordinator = manager.device_coordinators[INSTALLATION_DATA["id"]]
+    coordinator = manager.device_coordinators[INSTALLATION_DATA["Id"]]
 
     ir.async_ignore_issue(hass, DOMAIN, ISSUE_ID, ignore=True)
     dismissed_version = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID).dismissed_version
@@ -250,7 +250,7 @@ async def test_repeated_polls_preserve_an_ignored_repair_issue(
     await coordinator.async_refresh()
     # Vary the role within "still insufficient": the updated placeholder proves the
     # check ran again, so the preserved dismissal can't pass by the issue being untouched.
-    reseed(installation, INSTALLATION_DATA | {"current_user_roles": "User, Guest"})
+    reseed(installation, INSTALLATION_DATA | {"CurrentUserRoles": "User, Guest"})
     await coordinator.async_refresh()
 
     issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID)
@@ -267,12 +267,12 @@ async def test_sufficient_role_clears_the_repair_issue(
 ) -> None:
     """Regaining the Owner role removes an existing Repair issue on the next poll."""
     installation = mock_zaptec.installations[0]
-    reseed(installation, INSTALLATION_DATA | {"current_user_roles": "User"})
+    reseed(installation, INSTALLATION_DATA | {"CurrentUserRoles": "User"})
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is not None
 
-    reseed(installation, INSTALLATION_DATA | {"current_user_roles": "Owner"})
-    await manager.device_coordinators[INSTALLATION_DATA["id"]].async_refresh()
+    reseed(installation, INSTALLATION_DATA | {"CurrentUserRoles": "Owner"})
+    await manager.device_coordinators[INSTALLATION_DATA["Id"]].async_refresh()
 
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is None
 
@@ -299,12 +299,12 @@ async def test_unknown_role_leaves_an_existing_repair_issue(
 ) -> None:
     """A poll that no longer observes CurrentUserRoles must not clear the issue."""
     installation = mock_zaptec.installations[0]
-    reseed(installation, INSTALLATION_DATA | {"current_user_roles": "User"})
+    reseed(installation, INSTALLATION_DATA | {"CurrentUserRoles": "User"})
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is not None
 
     reseed(installation, INSTALLATION_DATA)
-    await manager.device_coordinators[INSTALLATION_DATA["id"]].async_refresh()
+    await manager.device_coordinators[INSTALLATION_DATA["Id"]].async_refresh()
 
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is not None
 
@@ -316,15 +316,15 @@ async def test_charger_coordinator_skips_the_role_check(
     enable_custom_integrations: None,
 ) -> None:
     """The role check is Installation-scoped: a charger poll never raises an issue."""
-    reseed(mock_zaptec.chargers[0], CHARGER_DATA | {"current_user_roles": "User"})
+    reseed(mock_zaptec.chargers[0], CHARGER_DATA | {"CurrentUserRoles": "User"})
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
 
-    await manager.device_coordinators[CHARGER_DATA["id"]].async_refresh()
+    await manager.device_coordinators[CHARGER_DATA["Id"]].async_refresh()
 
     assert not ir.async_get(hass).issues
 
 
-CHARGER_ISSUE_ID = f"insufficient_charger_role_mock_entry_1_{INSTALLATION_DATA['id']}"
+CHARGER_ISSUE_ID = f"insufficient_charger_role_mock_entry_1_{INSTALLATION_DATA['Id']}"
 
 
 async def test_restricted_charger_creates_a_charger_repair_issue(
@@ -334,8 +334,8 @@ async def test_restricted_charger_creates_a_charger_repair_issue(
     enable_custom_integrations: None,
 ) -> None:
     """An Owner installation holding a User-only charger warns about that charger."""
-    reseed(mock_zaptec.installations[0], INSTALLATION_DATA | {"current_user_roles": "Owner"})
-    reseed(mock_zaptec.chargers[0], CHARGER_DATA | {"current_user_roles": "User"})
+    reseed(mock_zaptec.installations[0], INSTALLATION_DATA | {"CurrentUserRoles": "Owner"})
+    reseed(mock_zaptec.chargers[0], CHARGER_DATA | {"CurrentUserRoles": "User"})
 
     await setup_integration(hass, mock_config_entry, mock_zaptec)
 
@@ -357,13 +357,13 @@ async def test_insufficient_installation_role_supersedes_the_charger_issue(
 ) -> None:
     """The two issues are mutually exclusive; the installation one wins."""
     installation = mock_zaptec.installations[0]
-    reseed(installation, INSTALLATION_DATA | {"current_user_roles": "Owner"})
-    reseed(mock_zaptec.chargers[0], CHARGER_DATA | {"current_user_roles": "User"})
+    reseed(installation, INSTALLATION_DATA | {"CurrentUserRoles": "Owner"})
+    reseed(mock_zaptec.chargers[0], CHARGER_DATA | {"CurrentUserRoles": "User"})
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
     assert ir.async_get(hass).async_get_issue(DOMAIN, CHARGER_ISSUE_ID) is not None
 
-    reseed(installation, INSTALLATION_DATA | {"current_user_roles": "User"})
-    await manager.device_coordinators[INSTALLATION_DATA["id"]].async_refresh()
+    reseed(installation, INSTALLATION_DATA | {"CurrentUserRoles": "User"})
+    await manager.device_coordinators[INSTALLATION_DATA["Id"]].async_refresh()
 
     assert ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_ID) is not None
     assert ir.async_get(hass).async_get_issue(DOMAIN, CHARGER_ISSUE_ID) is None
@@ -377,13 +377,13 @@ async def test_charger_issue_clears_when_the_charger_role_is_granted(
 ) -> None:
     """Granting Service on the charger removes the charger issue on the next poll."""
     charger = mock_zaptec.chargers[0]
-    reseed(mock_zaptec.installations[0], INSTALLATION_DATA | {"current_user_roles": "Owner"})
-    reseed(charger, CHARGER_DATA | {"current_user_roles": "User"})
+    reseed(mock_zaptec.installations[0], INSTALLATION_DATA | {"CurrentUserRoles": "Owner"})
+    reseed(charger, CHARGER_DATA | {"CurrentUserRoles": "User"})
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
     assert ir.async_get(hass).async_get_issue(DOMAIN, CHARGER_ISSUE_ID) is not None
 
-    reseed(charger, CHARGER_DATA | {"current_user_roles": "Maintainer"})
-    await manager.device_coordinators[INSTALLATION_DATA["id"]].async_refresh()
+    reseed(charger, CHARGER_DATA | {"CurrentUserRoles": "Maintainer"})
+    await manager.device_coordinators[INSTALLATION_DATA["Id"]].async_refresh()
 
     assert ir.async_get(hass).async_get_issue(DOMAIN, CHARGER_ISSUE_ID) is None
 
@@ -395,7 +395,7 @@ async def test_charger_with_unobserved_role_is_not_reported(
     enable_custom_integrations: None,
 ) -> None:
     """A charger that hasn't been polled yet is left out, not assumed restricted."""
-    reseed(mock_zaptec.installations[0], INSTALLATION_DATA | {"current_user_roles": "Owner"})
+    reseed(mock_zaptec.installations[0], INSTALLATION_DATA | {"CurrentUserRoles": "Owner"})
     reseed(mock_zaptec.chargers[0], CHARGER_DATA)
 
     await setup_integration(hass, mock_config_entry, mock_zaptec)
@@ -411,16 +411,16 @@ async def test_unknown_charger_role_leaves_an_existing_charger_issue(
 ) -> None:
     """A tracked charger with an unknown role keeps the issue, an untracked one doesn't."""
     installation, charger = mock_zaptec.installations[0], mock_zaptec.chargers[0]
-    installation.chargers.append(make_charger({"id": "chg-untracked"}))
-    reseed(installation, INSTALLATION_DATA | {"current_user_roles": "Owner"})
-    reseed(charger, CHARGER_DATA | {"current_user_roles": "User"})
+    installation.chargers.append(make_charger({"Id": "chg-untracked"}))
+    reseed(installation, INSTALLATION_DATA | {"CurrentUserRoles": "Owner"})
+    reseed(charger, CHARGER_DATA | {"CurrentUserRoles": "User"})
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
-    coordinator = manager.device_coordinators[INSTALLATION_DATA["id"]]
+    coordinator = manager.device_coordinators[INSTALLATION_DATA["Id"]]
 
     reseed(charger, CHARGER_DATA)
     await coordinator.async_refresh()
     assert ir.async_get(hass).async_get_issue(DOMAIN, CHARGER_ISSUE_ID) is not None
 
-    reseed(charger, CHARGER_DATA | {"current_user_roles": "Owner"})
+    reseed(charger, CHARGER_DATA | {"CurrentUserRoles": "Owner"})
     await coordinator.async_refresh()
     assert ir.async_get(hass).async_get_issue(DOMAIN, CHARGER_ISSUE_ID) is None

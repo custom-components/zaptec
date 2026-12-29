@@ -148,11 +148,11 @@ class ZaptecUpdateCoordinator(DataUpdateCoordinator[None]):
         Re-creating an issue on every poll keeps the user's "Ignore". Deleting it
         resets that, so only do so once the role is known to be sufficient.
         """
-        roles = cast("str | None", installation.get("current_user_roles"))
+        roles = cast("str | None", installation.get("CurrentUserRoles"))
         if roles is None:
             return
 
-        name = str(installation.get("name", installation.qual_id))
+        name = str(installation.get("Name", installation.qual_id))
         suffix = f"{self.config_entry.entry_id}_{installation.id}"
         issue_id = f"insufficient_role_{suffix}"
         charger_issue_id = f"insufficient_charger_role_{suffix}"
@@ -170,8 +170,8 @@ class ZaptecUpdateCoordinator(DataUpdateCoordinator[None]):
 
         access = [
             (
-                str(charger.get("name", charger.qual_id)),
-                has_write_role(cast("str | None", charger.get("current_user_roles"))),
+                str(charger.get("Name", charger.qual_id)),
+                has_write_role(cast("str | None", charger.get("CurrentUserRoles"))),
             )
             for charger in installation.chargers
             if charger.id in self.manager.tracked_devices
