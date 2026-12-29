@@ -22,4 +22,9 @@ def test_manifest_and_pyproject_pin_the_same_versions() -> None:
     manifest = json.loads((ROOT / "custom_components/zaptec/manifest.json").read_text())
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
 
-    assert set(manifest["requirements"]) <= set(pyproject["project"]["dependencies"])
+    requirements = set(manifest["requirements"])
+    dependencies = set(pyproject["project"]["dependencies"])
+    pyzaptec_pins = {dep for dep in dependencies if dep.startswith("pyzaptec==")}
+
+    assert pyzaptec_pins
+    assert pyzaptec_pins <= requirements <= dependencies
