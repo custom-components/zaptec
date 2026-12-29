@@ -4,6 +4,7 @@ from http import HTTPStatus
 
 import pytest
 from pyzaptec import (
+    AuthenticationError,
     InsufficientRoleError,
     RequestConnectionError,
     RequestError,
@@ -86,6 +87,14 @@ def test_charger_state_has_its_own_message() -> None:
     assert err.translation_placeholders == {"action": "Press Y"}
 
 
+def test_details_are_preferred_over_the_charger_state_message() -> None:
+    """Details sent along with 538 say more than the generic message."""
+    err = api_call_error(_request_error(538, "Charger is offline"), "Press Y")
+
+    assert err.translation_key == "api_error_details"
+    assert err.translation_placeholders == {"action": "Press Y", "details": "Charger is offline"}
+
+
 def test_unknown_zaptec_code_falls_back_to_the_decoded_name() -> None:
     """An unrecognised code still names itself rather than vanishing."""
     err = api_call_error(_request_error(999999), "Set X")
@@ -97,11 +106,33 @@ def test_unknown_zaptec_code_falls_back_to_the_decoded_name() -> None:
 @pytest.mark.parametrize(
     ("exc", "details"),
     [
-        (ValueError("Must be between 0 and 32 amps"), "Must be between 0 and 32 amps"),
-        (InsufficientRoleError("Requires the Owner role"), "Requires the Owner role"),
-        (RequestError("POST to https://secret failed", HTTPStatus.FORBIDDEN), "HTTP 403"),
-        (RequestTimeoutError("Request to https://secret timed out"), "request timed out"),
-        (RequestConnectionError("Request to https://secret failed"), "connection failed"),
+        pytest.param(ValueError("Must be 0 to 32 A"), "Must be 0 to 32 A", id="invalid_value"),
+        pytest.param(InsufficientRoleError("Needs Owner"), "Needs Owner", id="role"),
+        pytest.param(
+            RequestError("POST to https://secret failed", HTTPStatus.FORBIDDEN),
+            "HTTP 403 Forbidden",
+            id="http_status",
+        ),
+        pytest.param(
+            RequestError("POST to https://secret failed", 520),
+            "HTTP 520",
+            id="non_standard_http_status",
+        ),
+        pytest.param(
+            AuthenticationError("Request to https://secret failed"),
+            "authentication failed",
+            id="authentication",
+        ),
+        pytest.param(
+            RequestTimeoutError("Request to https://secret timed out"),
+            "request timed out",
+            id="timeout",
+        ),
+        pytest.param(
+            RequestConnectionError("Request to https://secret failed"),
+            "connection failed",
+            id="connection",
+        ),
     ],
 )
 def test_reason_is_shown_without_a_zaptec_code(exc: Exception, details: str) -> None:
