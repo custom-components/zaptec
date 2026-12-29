@@ -129,12 +129,17 @@ the same way if you want to contribute to the library.
 
 ## Setting up VS Code
 
-You can set up your dev environment using the supplied dev container or in your
-local environment.
+The recommended setup is to use the supplied dev container.
+
+Containerization can cause performance issues on some platforms (macos), in
+which case it might be useful to run development in your [local environment](#option-2-local-environment),
+while running testing in the dev container.
 
 ### Option 1: Dev container
 
-1. Check out Zaptec at a suitable location
+1. Check out Zaptec at a suitable location. On Windows, this should be on the
+   WSL filesystem for optimal performance (see
+   https://endjin.com/blog/supercharge-dev-containers-on-windows for details).
 
        # Here you can use your own fork address of zaptec
        git clone https://github.com/custom-components/zaptec.git
