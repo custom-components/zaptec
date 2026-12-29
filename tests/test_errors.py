@@ -71,9 +71,12 @@ def test_unrelated_apm_mention_is_not_claimed_to_be_sense() -> None:
     assert err.translation_placeholders == {"action": "Set X", "details": "APM device is offline"}
 
 
-def test_command_rejected_is_hedged() -> None:
+@pytest.mark.parametrize(
+    "details", [pytest.param(None, id="no_details"), pytest.param("Rejected", id="details")]
+)
+def test_command_rejected_is_hedged(details: str | None) -> None:
     """528 gets its own key, since the command may still have been carried out."""
-    err = api_call_error(_request_error(528), "Press Y")
+    err = api_call_error(_request_error(528, details), "Press Y")
 
     assert err.translation_key == "api_error_command_rejected"
     assert err.translation_placeholders == {"action": "Press Y"}

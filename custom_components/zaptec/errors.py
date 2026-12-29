@@ -65,6 +65,7 @@ def api_call_error(exc: Exception, action: str) -> HomeAssistantError:
         details = None  # Details comes straight from the API, so don't trust its type
 
     placeholders = {"action": action}
+    # Checked before the details, since the command may still have been carried out
     if code == CODE_DEVICE_COMMAND_REJECTED:
         key = "api_error_command_rejected"
     elif details and APM_IN_USE in details:
