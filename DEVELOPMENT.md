@@ -129,47 +129,10 @@ the same way if you want to contribute to the library.
 
 ## Setting up VS Code
 
-To develop both repositories locally with VS Code and uv:
+You can set up your dev environment using the supplied dev container or in your
+local environment.
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and the
-   VS Code Python and Ruff extensions.
-
-2. Check out Zaptec and clone pyzaptec inside it (use your forks if contributing):
-
-       git clone https://github.com/custom-components/zaptec.git
-       cd zaptec
-       git clone https://github.com/ha-zaptec-community/pyzaptec.git
-
-   The repositories have separate Git histories. Commit and submit changes to
-   each repository separately.
-
-3. Uncomment `[tool.uv.workspace]` and `[tool.uv.sources]` at the end of
-   `pyproject.toml`. This tells uv to use the local pyzaptec checkout.
-
-4. Install the project and development dependencies:
-
-       uv sync --extra dev
-
-5. Open the Zaptec folder in VS Code and select its `.venv` Python interpreter.
-   Add these settings to `.vscode/settings.json`, preserving any existing
-   settings:
-
-   ```json
-   {
-       "ruff.configurationPreference": "filesystemFirst",
-       "ruff.importStrategy": "fromEnvironment",
-       "ruff.configuration": {
-           "respect-gitignore": false
-       }
-   }
-   ```
-
-When the development setup is done this way, you can use `uv run` to
-run commands, such as `uv run pytest` or `uv run ./scripts/test` in a
-terminal. It will load the correct virtual enviorment which is in sync with the
-project.
-
-## Setting up the dev container
+### Option 1: Dev container
 
 1. Check out Zaptec at a suitable location
 
@@ -218,6 +181,48 @@ More info about dev containers:
 
 - https://code.visualstudio.com/docs/devcontainers/containers
 - https://developers.home-assistant.io/docs/development_environment/
+
+### Option 2: Local environment
+
+To develop both repositories locally with VS Code and uv:
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and the
+   VS Code Python and Ruff extensions.
+
+2. Check out Zaptec and clone pyzaptec inside it (use your forks if contributing):
+
+       git clone https://github.com/custom-components/zaptec.git
+       cd zaptec
+       git clone https://github.com/ha-zaptec-community/pyzaptec.git
+
+   The repositories have separate Git histories. Commit and submit changes to
+   each repository separately.
+
+3. Uncomment `[tool.uv.workspace]` and `[tool.uv.sources]` at the end of
+   `pyproject.toml`. This tells uv to use the local pyzaptec checkout.
+
+4. Install the project and development dependencies:
+
+       uv sync --extra dev
+
+5. Open the Zaptec folder in VS Code and select its `.venv` Python interpreter.
+   Add these settings to `.vscode/settings.json`, preserving any existing
+   settings:
+
+   ```json
+   {
+       "ruff.configurationPreference": "filesystemFirst",
+       "ruff.importStrategy": "fromEnvironment",
+       "ruff.configuration": {
+           "respect-gitignore": false
+       }
+   }
+   ```
+
+When the development setup is done this way, you can use `uv run` to
+run commands, such as `uv run pytest` or `uv run ./scripts/test` in a
+terminal. It will load the correct virtual environment which is in sync with the
+project.
 
 ## Running Home Assistant
 
