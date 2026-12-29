@@ -21,7 +21,7 @@ from pyzaptec import (
 from custom_components.zaptec import _cleanup_devices, _config_entry_error
 from custom_components.zaptec.const import CONF_CHARGERS, CONF_MANUAL_SELECT, DOMAIN
 from custom_components.zaptec.manager import ZaptecManager
-from tests.conftest import _backed_get, make_charger, make_installation, setup_integration
+from tests.conftest import make_charger, make_installation, setup_integration
 
 
 @pytest.mark.parametrize(
@@ -518,7 +518,7 @@ async def test_setup_entry_keeps_installation_missing_from_the_response(
     entity_id = _add_entity(entity_registry, entry, installation, "inst-mock-1_current")
     charger = mock_zaptec.chargers[0]
     charger.installation = None
-    charger.get.side_effect = _backed_get({"installation_id": "inst-mock-1"})
+    charger.get.side_effect = {"InstallationId": "inst-mock-1"}.get
     mock_zaptec.installations = []
     objects = {charger.id: charger}
     mock_zaptec.objects.return_value = [charger]
