@@ -263,10 +263,20 @@ requirements, reaching this level is still a goal for this integration.
 
 ## pyzaptec version in CI
 
+> [!IMPORTANT]
+> The GitHub CI will use `main` of pyzaptec for testing in a PR, regardless of
+> what version is pinned in `pyproject.toml`.
+
 The tests and mypy in `validate.yml` use the `main` branch of pyzaptec, so a PR
-can use pyzaptec features that aren't released yet. CI doesn't notice if the
-pinned version is too old. If a PR needs unreleased pyzaptec code, say so in the
-PR, and update the version once it's released.
+can use pyzaptec features that aren't released yet. If a PR needs unreleased
+pyzaptec code, say so in the PR, and update the version once it's released.
+
+CI fails if PyPI has a newer pyzaptec release than the pinned version. It won't
+detect that the integration needs code which isn't in the pinned version until
+mypy errors fail CI, tracked in
+[#479](https://github.com/custom-components/zaptec/issues/479). mypy in the
+"Draft release" workflow can then report missing or changed APIs, but changes in
+behavior are still only caught by tests.
 
 The "Monitor compatibility" workflow runs the same validation on `master` every
 week, to catch breakage from new changes in pyzaptec `main` or Home Assistant.

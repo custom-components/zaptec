@@ -118,6 +118,12 @@ jobs:
           cd ${{ github.workspace }}
           uv run scripts/check_requirements.py --minimum-ha-version
 
+      - name: Check that pyzaptec is the latest release
+        run: |
+          latest=$(curl -fsS https://pypi.org/pypi/pyzaptec/json | jq -r .info.version)
+          jq -e --arg req "pyzaptec==$latest" '.requirements | index($req)' custom_components/zaptec/manifest.json ||
+            { echo "::error::pyzaptec $latest is released, update the pinned version"; exit 1; }
+
   tests:
     name: Unit testing
     runs-on: ubuntu-latest

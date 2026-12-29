@@ -13,7 +13,10 @@ The integration runs on Home Assistant, which is a python 3 ecosystem. These gui
 
 - **Do NOT amend, squash, or rebase commits that have already been pushed to the PR branch after the PR is opened** - Reviewers need to follow the commit history, as well as see what changed since their last review
 
-## Pull Requests
+## Pull Requests and reviews
+
+- When reviewing the code in a PR, the CI is using the latest version from pyzaptec main, not the pinned version. Make sure your code analysis uses the right version of pyzaptec.
+- When releasing zaptec, it shall only use the pinned version of pyzaptec
 
 ## Development Commands
 
