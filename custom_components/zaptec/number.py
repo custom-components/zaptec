@@ -16,6 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from pyzaptec import Charger, Installation, ZaptecBase
+from pyzaptec.const import DEFAULT_MIN_CURRENT
 
 from .entity import ZaptecBaseEntity
 from .errors import api_call_error
@@ -177,7 +178,7 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         translation_key="charger_min_current",
         device_class=NumberDeviceClass.CURRENT,
         entity_category=EntityCategory.CONFIG,
-        native_min_value=0,
+        native_min_value=DEFAULT_MIN_CURRENT,
         native_max_value=32,
         icon="mdi:current-ac",
         native_unit_of_measurement=const.UnitOfElectricCurrent.AMPERE,

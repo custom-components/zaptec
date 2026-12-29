@@ -4,8 +4,5 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-if [ "$1" == "--skip-api" ]; then
-    export SKIP_ZAPTEC_API_TEST="true"
-fi
 # run tests with -s to display printouts and --log-cli-level to get logger output
 pytest --log-cli-level=INFO -s
