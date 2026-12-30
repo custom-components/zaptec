@@ -13,12 +13,12 @@ from homeassistant.components.update import (
     UpdateEntityDescription,
 )
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from pyzaptec import Charger
 
-from .entity import ZaptecBaseEntity, ZaptecEntityDescription
-from .manager import ZaptecConfigEntry
+from .entity import ZaptecBaseEntity
+from .errors import api_call_error
+from .manager import ZaptecConfigEntry, ZaptecEntityDescription
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ class ZaptecUpdate(ZaptecBaseEntity[Charger], UpdateEntity):  # type: ignore[mis
         try:
             await self.zaptec_obj.command("UpgradeFirmware")
         except Exception as exc:
-            raise HomeAssistantError("Sending 'UpgradeFirmware' command failed") from exc
+            raise api_call_error(exc, "Sending 'UpgradeFirmware' command failed") from exc
 
         await self.trigger_poll()
 

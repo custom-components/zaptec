@@ -14,6 +14,7 @@ from pyzaptec import Charger, Installation
 import voluptuous as vol
 
 from .const import DOMAIN
+from .errors import api_call_error
 
 if TYPE_CHECKING:
     from .coordinator import ZaptecUpdateCoordinator
@@ -202,7 +203,7 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
             try:
                 await obj.command("StopChargingFinal")
             except Exception as exc:
-                raise HomeAssistantError(f"Command 'StopChargingFinal' failed: {exc}") from exc
+                raise api_call_error(exc, "Command 'StopChargingFinal'") from exc
             await coordinator.trigger_poll()
 
     async def service_handle_resume_charging(service_call: ServiceCall) -> None:
@@ -216,7 +217,7 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
             try:
                 await obj.command("ResumeCharging")
             except Exception as exc:
-                raise HomeAssistantError(f"Command 'ResumeCharging' failed: {exc}") from exc
+                raise api_call_error(exc, "Command 'ResumeCharging'") from exc
             await coordinator.trigger_poll()
 
     async def service_handle_authorize_charging(service_call: ServiceCall) -> None:
@@ -230,7 +231,7 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
             try:
                 await obj.authorize_charge()
             except Exception as exc:
-                raise HomeAssistantError(f"Command 'authorize_charge' failed: {exc}") from exc
+                raise api_call_error(exc, "Command 'authorize_charge'") from exc
             await coordinator.trigger_poll()
 
     async def service_handle_deauthorize_charging(service_call: ServiceCall) -> None:
@@ -244,7 +245,7 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
             try:
                 await obj.command("DeauthorizeAndStop")
             except Exception as exc:
-                raise HomeAssistantError(f"Command 'DeauthorizeAndStop' failed: {exc}") from exc
+                raise api_call_error(exc, "Command 'DeauthorizeAndStop'") from exc
             await coordinator.trigger_poll()
 
     async def service_handle_restart_charger(service_call: ServiceCall) -> None:
@@ -258,7 +259,7 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
             try:
                 await obj.command("RestartCharger")
             except Exception as exc:
-                raise HomeAssistantError(f"Command 'RestartCharger' failed: {exc}") from exc
+                raise api_call_error(exc, "Command 'RestartCharger'") from exc
             await coordinator.trigger_poll()
 
     async def service_handle_upgrade_firmware(service_call: ServiceCall) -> None:
@@ -272,7 +273,7 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
             try:
                 await obj.command("UpgradeFirmware")
             except Exception as exc:
-                raise HomeAssistantError(f"Command 'UpgradeFirmware' failed: {exc}") from exc
+                raise api_call_error(exc, "Command 'UpgradeFirmware'") from exc
             await coordinator.trigger_poll()
 
     async def service_handle_limit_current(service_call: ServiceCall) -> None:
@@ -298,7 +299,7 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
             try:
                 await obj.set_limit_current(**limit_args)
             except Exception as exc:
-                raise HomeAssistantError(f"Limit current failed: {exc}") from exc
+                raise api_call_error(exc, "Limit current") from exc
             await coordinator.trigger_poll()
 
     async def service_handle_send_command(service_call: ServiceCall) -> None:
@@ -311,7 +312,7 @@ async def async_setup_services(hass: HomeAssistant, manager: ZaptecManager) -> N
             try:
                 await obj.command(command)
             except Exception as exc:
-                raise HomeAssistantError(f"Command '{command}' failed: {exc}") from exc
+                raise api_call_error(exc, f"Command '{command}'") from exc
             await coordinator.trigger_poll()
 
     # LIST OF SERVICES
