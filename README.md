@@ -292,6 +292,10 @@ to authorize charging from Home Assistant using the _"Authorize charging"_
 button. It stays authorized until either the cable is removed or the button
 _"Deauthorize charging"_ is pressed.
 
+These two buttons are unavailable when authorization is not required. After
+changing this in the Zaptec portal or app, it can take up to 10 minutes before Home
+Assistant shows the change.
+
 > [!TIP]
 > Zaptec unlocks the cable when charging is paused unless it is permanently
 > locked.
