@@ -2,7 +2,7 @@
 
 ## Next version
 
-* Added Marketplace `categories` (`energy.ev_charging`) and `connectivity` (`cloud`) metadata to `manifest.json`
+* Added Marketplace `categories` (`energy.ev_charging`) and `connectivity` (`cloud`) metadata to `manifest.json` (#488)
 * Report exhausted API retries as a connection error, not invalid credentials,
   when selecting chargers during configuration (#465)
 * Temporary Zaptec API and retry errors during initial setup now trigger automatic retries (#465)
