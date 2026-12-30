@@ -2,6 +2,9 @@
 
 ## Next version
 
+* Report exhausted API retries as a connection error, not invalid credentials,
+  when selecting chargers during configuration (#465)
+* Temporary Zaptec API and retry errors during initial setup now trigger automatic retries (#465)
 * Migration of the API facing parts of the integrating to a self contained
   package https://github.com/ha-zaptec-community/pyzaptec (#467)
 * CI, devcontainer and project setup fixes (#470)

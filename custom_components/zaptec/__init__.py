@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from http import HTTPStatus
 import logging
 
 from homeassistant.components.recorder import DOMAIN as RECORDER_DOMAIN
@@ -18,6 +19,7 @@ from pyzaptec import (
     Installation,
     RequestConnectionError,
     RequestError,
+    RequestRetryError,
     RequestTimeoutError,
     Zaptec,
     ZaptecApiError,
@@ -46,20 +48,23 @@ _LOGGER = logging.getLogger(__name__)
 def _config_entry_error(
     err: ZaptecApiError,
 ) -> ConfigEntryAuthFailed | ConfigEntryNotReady | ConfigEntryError:
-    """Map a Zaptec API error from setup login to a HA config-entry error.
+    """Map a Zaptec API error from setup to a HA config-entry error.
 
-    Authentication failures are non-recoverable (trigger re-auth). Connection
-    and timeout errors, and transient server statuses (see
-    RETRYABLE_HTTP_STATUSES), are recoverable, so we raise ConfigEntryNotReady
-    to let Home Assistant retry setup automatically instead of failing
-    permanently (issue #392). All other API errors remain permanent
+    Authentication failures are non-recoverable (trigger re-auth). Connection,
+    timeout, exhausted GET retry errors, HTTP 500, and transient server
+    statuses (see RETRYABLE_HTTP_STATUSES) are recoverable, so we raise
+    ConfigEntryNotReady to let Home Assistant retry setup automatically instead
+    of failing permanently (issue #392). All other API errors remain permanent
     ConfigEntryError failures.
     """
     if isinstance(err, AuthenticationError):
         return ConfigEntryAuthFailed(str(err))
-    if isinstance(err, (RequestTimeoutError, RequestConnectionError)):
+    if isinstance(err, (RequestTimeoutError, RequestConnectionError, RequestRetryError)):
         return ConfigEntryNotReady(str(err))
-    if isinstance(err, RequestError) and err.error_code in RETRYABLE_HTTP_STATUSES:
+    if isinstance(err, RequestError) and (
+        err.error_code in RETRYABLE_HTTP_STATUSES
+        or err.error_code == HTTPStatus.INTERNAL_SERVER_ERROR
+    ):
         return ConfigEntryNotReady(str(err))
     return ConfigEntryError(str(err))
 
@@ -113,10 +118,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise _config_entry_error(err) from err
 
     # Get the structure of devices from Zaptec and determine the zaptec objects to track
-    tracked_devices = await ZaptecManager.first_time_setup(
-        zaptec=zaptec,
-        configured_chargers=configured_chargers,
-    )
+    try:
+        tracked_devices = await ZaptecManager.first_time_setup(
+            zaptec=zaptec,
+            configured_chargers=configured_chargers,
+        )
+    except ZaptecApiError as err:
+        _LOGGER.error("Zaptec setup failed: %s", err)
+        raise _config_entry_error(err) from err
     if not tracked_devices:
         msg = "No Zaptec installations or chargers found for this account or selection"
         raise ConfigEntryError(

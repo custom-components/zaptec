@@ -110,6 +110,9 @@ Next the **Zaptec setup** dialog is presented. Fill in the form:
   many chargers. When selected a new dialog asking for which chargers to add
   will be presented.
 
+If setup reports that it cannot connect, the Zaptec service may be temporarily
+unavailable. Try again later.
+
 ## Manual installation
 
 This describes how Zaptec can be added manually if HACS cannot be used
