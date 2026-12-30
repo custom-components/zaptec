@@ -76,9 +76,6 @@ exclude_lines = [
 ]
 
 [tool.mypy]
-mypy_path = [
-    "custom_components/zaptec",
-]
 strict = false
 exclude_gitignore = true
 show_column_numbers = true

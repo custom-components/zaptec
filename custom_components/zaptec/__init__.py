@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from homeassistant.components.recorder import DOMAIN as RECORDER_DOMAIN
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
@@ -15,6 +16,7 @@ from homeassistant.helpers.typing import ConfigType
 from pyzaptec import (
     RETRYABLE_HTTP_STATUSES,
     AuthenticationError,
+    Charger,
     Installation,
     RequestConnectionError,
     RequestError,
@@ -38,6 +40,7 @@ from .const import (
 from .coordinator import ZaptecUpdateCoordinator, ZaptecUpdateOptions
 from .manager import ZaptecConfigEntry, ZaptecManager
 from .services import async_setup_services
+from .statistics import ZaptecStatisticsCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -204,6 +207,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             ),
         )
 
+    # One statistics coordinator per tracked charger, backdating hourly energy
+    # into the Energy Dashboard. Recorder is an after_dependency, so
+    # if it's disabled we skip only this feed, not the whole integration.
+    if RECORDER_DOMAIN in hass.config.components:
+        for deviceid in tracked_devices:
+            zaptec_obj = zaptec[deviceid]
+            if isinstance(zaptec_obj, Charger):
+                manager.statistics_coordinators[deviceid] = ZaptecStatisticsCoordinator(
+                    hass, entry=entry, charger=zaptec_obj, name_prefix=manager.name_prefix
+                )
+    else:
+        _LOGGER.debug("Recorder not enabled; skipping energy-statistics import")
+
     # Initialize the coordinators
     for co in manager.all_coordinators:
         await co.async_config_entry_first_refresh()
@@ -260,6 +276,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     _LOGGER.debug("Deleting entity %s", ent.entity_id)
                     entity_registry.async_remove(ent.entity_id)
                 device_registry.async_remove_device(dev.id)
+
+    # Import the energy statistics in the background, as this can be slow
+    for stats_co in manager.statistics_coordinators.values():
+        # Dummy listener to ensure the coordinator runs
+        entry.async_on_unload(stats_co.async_add_listener(lambda: None))
+        entry.async_create_background_task(hass, stats_co.async_refresh(), stats_co.name)
 
     return True
 
