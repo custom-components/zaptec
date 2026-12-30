@@ -39,7 +39,7 @@ Confirmed to work with Zaptec products
 
 # Requirements
 
-* Home Assistant 2026.8 or newer.
+* Home Assistant 2026.10 or newer.
 * A user with access to [Zaptec Portal](https://portal.zaptec.com/).
 * If you want to use the controls at the [Installation](#zaptec-device-concept) level:
   * A Zaptec Portal user with _Owner_ or _Service_ privileges.
@@ -117,6 +117,9 @@ Next the **Zaptec setup** dialog is presented. Fill in the form:
   many chargers. When selected a new dialog asking for which chargers to add
   will be presented.
 
+If setup reports that it cannot connect, the Zaptec service may be temporarily
+unavailable. Try again later.
+
 ## Manual installation
 
 This describes how Zaptec can be added manually if HACS cannot be used
@@ -168,14 +171,12 @@ EV will by default start charging.
 To stop the charging from HA, this can be done in several ways:
 
 - Pressing the _"Stop charging"_ button, or
-- Turn off the _"Charging"_ switch, or
-- Send `zaptec.stop_charging` service call (deprecated)
+- Turn off the _"Charging"_ switch
 
 Similarly, starting the charging again can be done by:
 
 - Press the _"Resume charging"_ button, or
-- Turn on the _"Charging"_ switch, or
-- Send `zaptec.resume_charging` service call (deprecated)
+- Turn on the _"Charging"_ switch
 
 > [!TIP]
 > Zaptec will unlock the cable when charging is paused unless it is permanently

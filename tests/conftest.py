@@ -52,6 +52,8 @@ def make_charger(
     charger.qual_id = f"Charger[{charger.id[-6:]}]"
     charger.is_charging.return_value = charging
     charger.installation = installation
+    charger.command = AsyncMock()
+    charger.authorize_charge = AsyncMock()
     return charger
 
 
@@ -66,6 +68,10 @@ def make_installation(data: dict[str, Any], *, chargers: Iterable[MagicMock] = (
     install.chargers = list(chargers)
     install.stream_main = AsyncMock(return_value=None)
     install.stream_close = AsyncMock(return_value=None)
+    install.set_limit_current = AsyncMock()
+    # Installation is a Mapping, so `spec` alone gives the double a __len__ of 0 and
+    # makes it falsy, unlike any real populated installation.
+    install.__len__.return_value = len(data)
     return install
 
 
@@ -83,6 +89,7 @@ def mock_zaptec() -> MagicMock:
     zaptec.__iter__.side_effect = lambda: iter(objects)
     zaptec.__contains__.side_effect = objects.__contains__
     zaptec.__len__.side_effect = lambda: len(objects)
+    zaptec.get.side_effect = objects.get
     zaptec.objects.return_value = list(objects.values())
     zaptec.installations = [installation]
     zaptec.chargers = [charger]
