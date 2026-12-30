@@ -36,12 +36,15 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
         self.zaptec: Zaptec | None = None
         self.user_input: dict[str, Any] = {}
         self.chargers: tuple[dict[str, str], dict[str, str]] | None = None
+        self.is_zaptec_built: bool = False
+        """Flag indicating if the Zaptec hierarchy has been built."""
 
     async def _validate_account(self, user_input: dict[str, Any]) -> dict[str, str]:
         """Validate the Zaptec account credentials and return any errors."""
         errors: dict[str, str] = {}
 
         try:
+            self.is_zaptec_built = False
             self.zaptec = Zaptec(
                 username=user_input[CONF_USERNAME],
                 password=user_input[CONF_PASSWORD],
@@ -68,14 +71,15 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
             return self.chargers
 
         # This sets up a new account if it doesn't exist
-        if not self.zaptec:
+        if self.zaptec is None:
             errors = await self._validate_account(self.user_input)
 
         try:
-            if not errors:
+            if self.zaptec is not None and not errors:
                 # Build the hierarchy, but don't fetch any detailed data yet
-                if not self.zaptec.is_built:
+                if not self.is_zaptec_built:
                     await self.zaptec.build()
+                    self.is_zaptec_built = True
 
                 # Get all chargers
                 chargers = list(self.zaptec.chargers)
@@ -96,6 +100,9 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
             if charger.installation:
                 text += f" of {charger.installation.name} installation"
             return text
+
+        if errors:
+            self.is_zaptec_built = False
 
         result = {charger.id: charger_text(charger) for charger in chargers}, errors
         self.chargers = result
