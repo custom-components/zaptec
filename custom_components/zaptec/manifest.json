@@ -1,6 +1,9 @@
 {
   "domain": "zaptec",
   "name": "Zaptec EV charger",
+  "after_dependencies": [
+    "recorder"
+  ],
   "codeowners": [
     "@sveinse",
     "@hellowlol"
