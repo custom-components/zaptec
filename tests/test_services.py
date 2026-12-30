@@ -21,18 +21,11 @@ from custom_components.zaptec.const import DOMAIN
 from custom_components.zaptec.manager import ZaptecManager
 import custom_components.zaptec.services as services_module
 from custom_components.zaptec.services import (
-    CHARGER_ID_SCHEMA,
     LIMIT_CURRENT_SCHEMA,
     SEND_COMMAND_SCHEMA,
     async_setup_services,
-    service_handle_authorize_charging,
-    service_handle_deauthorize_charging,
     service_handle_limit_current,
-    service_handle_restart_charger,
-    service_handle_resume_charging,
     service_handle_send_command,
-    service_handle_stop_charging,
-    service_handle_upgrade_firmware,
 )
 from tests.conftest import setup_integration
 
@@ -40,11 +33,17 @@ SERVICES_YAML_PATH = Path(services_module.__file__).with_name("services.yaml")
 
 INSTALLATION_ID = "inst-mock-1"
 CHARGER_ID = "chg-mock-1"
+COMMAND = "StopChargingFinal"
 
 
 def make_call(hass: HomeAssistant, data: dict[str, Any]) -> ServiceCall:
     """Build a ServiceCall carrying the given data, bypassing schema validation."""
     return ServiceCall(hass, DOMAIN, "test_service", data)
+
+
+async def send_command(hass: HomeAssistant, target: dict[str, Any]) -> None:
+    """Call the send_command handler for the given target."""
+    await service_handle_send_command(make_call(hass, {**target, "command": COMMAND}))
 
 
 @pytest.fixture
@@ -76,14 +75,8 @@ def installation(manager: ZaptecManager) -> MagicMock:
 
 
 async def test_setup_registers_all_services(hass: HomeAssistant, manager: ZaptecManager) -> None:
-    """A full integration setup registers all eight zaptec services."""
+    """A full integration setup registers the zaptec services."""
     assert hass.services.async_services().get(DOMAIN, {}).keys() == {
-        "stop_charging",
-        "resume_charging",
-        "authorize_charging",
-        "deauthorize_charging",
-        "restart_charger",
-        "upgrade_firmware",
         "limit_current",
         "send_command",
     }
@@ -93,28 +86,28 @@ async def test_services_are_registered_without_config_entry(hass: HomeAssistant)
     """The services don't depend on a config entry."""
     assert await async_setup_component(hass, DOMAIN, {})
 
-    assert hass.services.has_service(DOMAIN, "stop_charging")
+    assert hass.services.has_service(DOMAIN, "send_command")
 
 
 async def test_setup_is_idempotent(hass: HomeAssistant, manager: ZaptecManager) -> None:
     """Calling async_setup_services again re-registers nothing."""
-    stop_charging_before = hass.services.async_services()[DOMAIN]["stop_charging"]
+    send_command_before = hass.services.async_services()[DOMAIN]["send_command"]
 
     await async_setup_services(hass)
 
-    assert hass.services.async_services()[DOMAIN]["stop_charging"] is stop_charging_before
+    assert hass.services.async_services()[DOMAIN]["send_command"] is send_command_before
 
 
 # ---------------------------------------------------------------------------
-# iter_objects resolution / error paths (exercised through stop_charging)
+# iter_objects resolution / error paths (exercised through send_command)
 # ---------------------------------------------------------------------------
 
 
 async def test_resolves_via_legacy_charger_id(hass: HomeAssistant, charger: MagicMock) -> None:
     """A bare charger_id resolves directly to the zaptec object."""
-    await service_handle_stop_charging(make_call(hass, {"charger_id": CHARGER_ID}))
+    await send_command(hass, {"charger_id": CHARGER_ID})
 
-    charger.command.assert_awaited_once_with("stop_charging_final")
+    charger.command.assert_awaited_once_with(COMMAND)
 
 
 async def test_resolves_via_device_id(
@@ -126,9 +119,9 @@ async def test_resolves_via_device_id(
     )
     assert device is not None
 
-    await service_handle_stop_charging(make_call(hass, {"device_id": device.id}))
+    await send_command(hass, {"device_id": device.id})
 
-    charger.command.assert_awaited_once_with("stop_charging_final")
+    charger.command.assert_awaited_once_with(COMMAND)
 
 
 async def test_resolves_via_entity_id(
@@ -143,15 +136,15 @@ async def test_resolves_via_entity_id(
         e for e in er.async_get(hass).entities.values() if e.device_id == device.id
     )
 
-    await service_handle_stop_charging(make_call(hass, {"entity_id": entity_entry.entity_id}))
+    await send_command(hass, {"entity_id": entity_entry.entity_id})
 
-    charger.command.assert_awaited_once_with("stop_charging_final")
+    charger.command.assert_awaited_once_with(COMMAND)
 
 
 async def test_entity_id_not_found_raises(hass: HomeAssistant, manager: ZaptecManager) -> None:
     """An unknown entity_id raises a HomeAssistantError."""
     with pytest.raises(HomeAssistantError, match="Unable to find entity"):
-        await service_handle_stop_charging(make_call(hass, {"entity_id": "sensor.missing"}))
+        await send_command(hass, {"entity_id": "sensor.missing"})
 
 
 async def test_entity_without_device_raises(hass: HomeAssistant, manager: ZaptecManager) -> None:
@@ -159,13 +152,13 @@ async def test_entity_without_device_raises(hass: HomeAssistant, manager: Zaptec
     entry = er.async_get(hass).async_get_or_create("sensor", "other", "no_device_unique_id")
 
     with pytest.raises(HomeAssistantError, match="doesn't have a device"):
-        await service_handle_stop_charging(make_call(hass, {"entity_id": entry.entity_id}))
+        await send_command(hass, {"entity_id": entry.entity_id})
 
 
 async def test_device_id_not_found_raises(hass: HomeAssistant, manager: ZaptecManager) -> None:
     """An unknown device_id raises a HomeAssistantError."""
     with pytest.raises(HomeAssistantError, match="Unable to find device"):
-        await service_handle_stop_charging(make_call(hass, {"device_id": "device_missing"}))
+        await send_command(hass, {"device_id": "device_missing"})
 
 
 async def test_device_without_identifiers_raises(
@@ -177,7 +170,7 @@ async def test_device_without_identifiers_raises(
     )
 
     with pytest.raises(HomeAssistantError, match="Unable to find identifiers"):
-        await service_handle_stop_charging(make_call(hass, {"device_id": device.id}))
+        await send_command(hass, {"device_id": device.id})
 
 
 async def test_device_with_non_zaptec_identifier_raises(
@@ -189,7 +182,7 @@ async def test_device_with_non_zaptec_identifier_raises(
     )
 
     with pytest.raises(HomeAssistantError, match="Non-zaptec device specified"):
-        await service_handle_stop_charging(make_call(hass, {"device_id": device.id}))
+        await send_command(hass, {"device_id": device.id})
 
 
 async def test_no_ids_specified_raises_with_missing_field(
@@ -197,13 +190,13 @@ async def test_no_ids_specified_raises_with_missing_field(
 ) -> None:
     """Calling a handler with none of charger_id/device_id/entity_id names the missing field."""
     with pytest.raises(HomeAssistantError, match="Missing field 'charger_id'"):
-        await service_handle_stop_charging(make_call(hass, {}))
+        await send_command(hass, {})
 
 
 async def test_unknown_zaptec_object_raises(hass: HomeAssistant, manager: ZaptecManager) -> None:
     """A uid with no matching zaptec object raises a HomeAssistantError."""
     with pytest.raises(HomeAssistantError, match=r"object for id charger_missing$"):
-        await service_handle_stop_charging(make_call(hass, {"charger_id": "charger_missing"}))
+        await send_command(hass, {"charger_id": "charger_missing"})
 
 
 @pytest.mark.parametrize("target", ["charger_id", "device_id"])
@@ -223,14 +216,14 @@ async def test_service_call_names_the_account_that_is_not_loaded(
 
     with pytest.raises(HomeAssistantError, match="Zaptec accounts not loaded: Mock Zaptec"):
         await hass.services.async_call(
-            DOMAIN, "stop_charging", {target: ids[target]}, blocking=True
+            DOMAIN, "send_command", {target: ids[target], "command": COMMAND}, blocking=True
         )
 
 
 async def test_wrong_object_type_raises(hass: HomeAssistant, manager: ZaptecManager) -> None:
     """A uid resolving to the wrong zaptec object type raises a HomeAssistantError."""
     with pytest.raises(HomeAssistantError, match="is not a Charger"):
-        await service_handle_stop_charging(make_call(hass, {"charger_id": INSTALLATION_ID}))
+        await send_command(hass, {"charger_id": INSTALLATION_ID})
 
 
 async def test_object_without_coordinator_raises(
@@ -240,7 +233,7 @@ async def test_object_without_coordinator_raises(
     del manager.device_coordinators[CHARGER_ID]
 
     with pytest.raises(HomeAssistantError, match=r"is not available$"):
-        await service_handle_stop_charging(make_call(hass, {"charger_id": CHARGER_ID}))
+        await send_command(hass, {"charger_id": CHARGER_ID})
 
 
 async def test_untracked_charger_names_the_account_that_is_not_loaded(
@@ -254,7 +247,7 @@ async def test_untracked_charger_names_the_account_that_is_not_loaded(
         HomeAssistantError,
         match=r"is not available\. Zaptec accounts not loaded: Second account$",
     ):
-        await service_handle_stop_charging(make_call(hass, {"charger_id": CHARGER_ID}))
+        await send_command(hass, {"charger_id": CHARGER_ID})
 
 
 async def test_resolves_across_multiple_config_entries(
@@ -278,9 +271,9 @@ async def test_resolves_across_multiple_config_entries(
     other_entry.add_to_hass(hass)
     other_entry.runtime_data = other_manager
 
-    await service_handle_stop_charging(make_call(hass, {"charger_id": other_charger_id}))
+    await send_command(hass, {"charger_id": other_charger_id})
 
-    other_charger.command.assert_awaited_once_with("stop_charging_final")
+    other_charger.command.assert_awaited_once_with(COMMAND)
 
 
 async def test_resolves_to_the_account_that_tracks_the_charger(
@@ -305,9 +298,9 @@ async def test_resolves_to_the_account_that_tracks_the_charger(
     other_entry.add_to_hass(hass)
     other_entry.runtime_data = other_manager
 
-    await service_handle_stop_charging(make_call(hass, {"charger_id": CHARGER_ID}))
+    await send_command(hass, {"charger_id": CHARGER_ID})
 
-    other_charger.command.assert_awaited_once_with("stop_charging_final")
+    other_charger.command.assert_awaited_once_with(COMMAND)
     other_coordinator.trigger_poll.assert_awaited_once()
     charger.command.assert_not_awaited()
 
@@ -328,7 +321,7 @@ async def test_account_that_failed_to_load_is_not_used(
     other_entry.runtime_data = other_manager
 
     with pytest.raises(HomeAssistantError, match="Zaptec accounts not loaded: Second account"):
-        await service_handle_stop_charging(make_call(hass, {"charger_id": "chg-mock-2"}))
+        await send_command(hass, {"charger_id": "chg-mock-2"})
 
     other_charger.command.assert_not_awaited()
 
@@ -336,103 +329,6 @@ async def test_account_that_failed_to_load_is_not_used(
 # ---------------------------------------------------------------------------
 # Individual service handlers
 # ---------------------------------------------------------------------------
-
-
-async def test_stop_charging_wraps_command_failure(
-    hass: HomeAssistant, charger: MagicMock, manager: ZaptecManager
-) -> None:
-    """A command failure is wrapped in HomeAssistantError and no poll is triggered."""
-    charger.command.side_effect = Exception("boom")
-
-    with pytest.raises(HomeAssistantError, match="stop_charging_final"):
-        await service_handle_stop_charging(make_call(hass, {"charger_id": CHARGER_ID}))
-
-
-async def test_resume_charging_sends_command(hass: HomeAssistant, charger: MagicMock) -> None:
-    """resume_charging sends the resume_charging command."""
-    await service_handle_resume_charging(make_call(hass, {"charger_id": CHARGER_ID}))
-
-    charger.command.assert_awaited_once_with("resume_charging")
-
-
-async def test_resume_charging_wraps_command_failure(
-    hass: HomeAssistant, charger: MagicMock
-) -> None:
-    """A command failure is wrapped in HomeAssistantError."""
-    charger.command.side_effect = Exception("boom")
-
-    with pytest.raises(HomeAssistantError, match="resume_charging"):
-        await service_handle_resume_charging(make_call(hass, {"charger_id": CHARGER_ID}))
-
-
-async def test_authorize_charging_calls_authorize_charge(
-    hass: HomeAssistant, charger: MagicMock
-) -> None:
-    """authorize_charging calls authorize_charge."""
-    await service_handle_authorize_charging(make_call(hass, {"charger_id": CHARGER_ID}))
-
-    charger.authorize_charge.assert_awaited_once()
-
-
-async def test_authorize_charging_wraps_failure(hass: HomeAssistant, charger: MagicMock) -> None:
-    """An authorize_charge failure is wrapped in HomeAssistantError."""
-    charger.authorize_charge.side_effect = Exception("boom")
-
-    with pytest.raises(HomeAssistantError, match="authorize_charge"):
-        await service_handle_authorize_charging(make_call(hass, {"charger_id": CHARGER_ID}))
-
-
-async def test_deauthorize_charging_sends_command(
-    hass: HomeAssistant, charger: MagicMock
-) -> None:
-    """deauthorize_charging sends the deauthorize_and_stop command."""
-    await service_handle_deauthorize_charging(make_call(hass, {"charger_id": CHARGER_ID}))
-
-    charger.command.assert_awaited_once_with("deauthorize_and_stop")
-
-
-async def test_deauthorize_charging_wraps_command_failure(
-    hass: HomeAssistant, charger: MagicMock
-) -> None:
-    """A command failure is wrapped in HomeAssistantError."""
-    charger.command.side_effect = Exception("boom")
-
-    with pytest.raises(HomeAssistantError, match="deauthorize_and_stop"):
-        await service_handle_deauthorize_charging(make_call(hass, {"charger_id": CHARGER_ID}))
-
-
-async def test_restart_charger_sends_command(hass: HomeAssistant, charger: MagicMock) -> None:
-    """restart_charger sends the restart_charger command."""
-    await service_handle_restart_charger(make_call(hass, {"charger_id": CHARGER_ID}))
-
-    charger.command.assert_awaited_once_with("restart_charger")
-
-
-async def test_restart_charger_wraps_command_failure(
-    hass: HomeAssistant, charger: MagicMock
-) -> None:
-    """A command failure is wrapped in HomeAssistantError."""
-    charger.command.side_effect = Exception("boom")
-
-    with pytest.raises(HomeAssistantError, match="restart_charger"):
-        await service_handle_restart_charger(make_call(hass, {"charger_id": CHARGER_ID}))
-
-
-async def test_upgrade_firmware_sends_command(hass: HomeAssistant, charger: MagicMock) -> None:
-    """upgrade_firmware sends the upgrade_firmware command."""
-    await service_handle_upgrade_firmware(make_call(hass, {"charger_id": CHARGER_ID}))
-
-    charger.command.assert_awaited_once_with("upgrade_firmware")
-
-
-async def test_upgrade_firmware_wraps_command_failure(
-    hass: HomeAssistant, charger: MagicMock
-) -> None:
-    """A command failure is wrapped in HomeAssistantError."""
-    charger.command.side_effect = Exception("boom")
-
-    with pytest.raises(HomeAssistantError, match="upgrade_firmware"):
-        await service_handle_upgrade_firmware(make_call(hass, {"charger_id": CHARGER_ID}))
 
 
 async def test_limit_current_with_available_current_only(
@@ -518,15 +414,15 @@ async def test_send_command_wraps_failure(hass: HomeAssistant, charger: MagicMoc
 # ---------------------------------------------------------------------------
 
 
-def test_charger_id_schema_requires_one_of_the_id_fields() -> None:
-    """CHARGER_ID_SCHEMA rejects data with none of charger_id/device_id/entity_id."""
+def test_send_command_schema_requires_one_of_the_id_fields() -> None:
+    """SEND_COMMAND_SCHEMA rejects data with none of charger_id/device_id/entity_id."""
     with pytest.raises(vol.Invalid, match="At leas one of"):
-        CHARGER_ID_SCHEMA({})
+        SEND_COMMAND_SCHEMA({"command": COMMAND})
 
 
-def test_charger_id_schema_accepts_entity_id() -> None:
-    """CHARGER_ID_SCHEMA accepts a bare entity_id and normalizes it to a list."""
-    result = CHARGER_ID_SCHEMA({"entity_id": "sensor.foo"})
+def test_send_command_schema_accepts_entity_id() -> None:
+    """SEND_COMMAND_SCHEMA accepts a bare entity_id and normalizes it to a list."""
+    result = SEND_COMMAND_SCHEMA({"entity_id": "sensor.foo", "command": COMMAND})
     assert result["entity_id"] == ["sensor.foo"]
 
 

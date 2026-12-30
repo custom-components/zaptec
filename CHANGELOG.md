@@ -14,6 +14,10 @@
 * Expanded the supported Pydantic range and updated its minimum version (#451, #470)
 * Fixed the Zaptec actions only reaching the chargers of the first account when
   several accounts are set up (#419)
+* **Breaking:** Removed the deprecated actions `stop_charging`, `resume_charging`,
+  `authorize_charging`, `deauthorize_charging`, `restart_charger` and
+  `upgrade_firmware`. In automations, use `button.press` on the matching button
+  instead (#419)
 * Fixed broken Zaptec help links in the README (#463)
 * Improved Home Assistant dependency compatibility checks and rate-limit handling (#469)
 * Added retries for temporary service-unavailable errors in dependency checks (#471)

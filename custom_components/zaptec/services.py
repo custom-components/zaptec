@@ -24,30 +24,6 @@ _LOGGER = logging.getLogger(__name__)
 
 TServiceHandler = Callable[[ServiceCall], Awaitable[None]]
 
-CHARGER_ID_SCHEMA = vol.Schema(
-    vol.All(
-        vol.Schema(
-            {
-                vol.Required(
-                    vol.Any("charger_id", "device_id", "entity_id"),
-                    msg=(
-                        "At leas one of 'charger_id', 'device_id' or "
-                        "'entity_id' must be specified"
-                    ),
-                ): object,
-            },
-            extra=vol.ALLOW_EXTRA,
-        ),
-        vol.Schema(
-            {
-                vol.Optional("charger_id"): str,
-                vol.Optional("device_id"): vol.All(cv.ensure_list, [str]),
-                vol.Optional("entity_id"): vol.All(cv.ensure_list, [str]),
-            }
-        ),
-    )
-)
-
 LIMIT_CURRENT_SCHEMA = vol.Schema(
     vol.All(
         vol.Schema(
@@ -225,102 +201,6 @@ def iter_objects[T](
         yield coordinator, zaptec_object
 
 
-async def service_handle_stop_charging(service_call: ServiceCall) -> None:
-    """Handle the stop_charging service call."""
-    _LOGGER.debug("Called stop charging")
-    _LOGGER.warning(
-        "The 'stop_charging' action is deprecated and will be removed in a future release. "
-        "Use the 'Stop charging' button entity instead"
-    )
-    for coordinator, obj in iter_objects(service_call, Charger):
-        _LOGGER.debug("  >> to %s", obj.id)
-        try:
-            await obj.command("stop_charging_final")
-        except Exception as exc:
-            raise HomeAssistantError(f"Command 'stop_charging_final' failed: {exc}") from exc
-        await coordinator.trigger_poll()
-
-
-async def service_handle_resume_charging(service_call: ServiceCall) -> None:
-    """Handle the resume_charging service call."""
-    _LOGGER.debug("Called resume charging")
-    _LOGGER.warning(
-        "The 'resume_charging' action is deprecated and will be removed in a future release. "
-        "Use the 'Resume charging' button entity instead"
-    )
-    for coordinator, obj in iter_objects(service_call, mustbe=Charger):
-        _LOGGER.debug("  >> to %s", obj.id)
-        try:
-            await obj.command("resume_charging")
-        except Exception as exc:
-            raise HomeAssistantError(f"Command 'resume_charging' failed: {exc}") from exc
-        await coordinator.trigger_poll()
-
-
-async def service_handle_authorize_charging(service_call: ServiceCall) -> None:
-    """Handle the authorize_charging service call."""
-    _LOGGER.debug("Called authorize charging")
-    _LOGGER.warning(
-        "The 'authorize_charging' action is deprecated and will be removed in a future "
-        "release. Use the 'Authorize charging' button entity instead"
-    )
-    for coordinator, obj in iter_objects(service_call, mustbe=Charger):
-        _LOGGER.debug("  >> to %s", obj.id)
-        try:
-            await obj.authorize_charge()
-        except Exception as exc:
-            raise HomeAssistantError(f"Command 'authorize_charge' failed: {exc}") from exc
-        await coordinator.trigger_poll()
-
-
-async def service_handle_deauthorize_charging(service_call: ServiceCall) -> None:
-    """Handle the deauthorize_charging service call."""
-    _LOGGER.debug("Called deauthorize charging and stop")
-    _LOGGER.warning(
-        "The 'deauthorize_charging' action is deprecated and will be removed in a future "
-        "release. Use the 'Deauthorize charging' button entity instead"
-    )
-    for coordinator, obj in iter_objects(service_call, mustbe=Charger):
-        _LOGGER.debug("  >> to %s", obj.id)
-        try:
-            await obj.command("deauthorize_and_stop")
-        except Exception as exc:
-            raise HomeAssistantError(f"Command 'deauthorize_and_stop' failed: {exc}") from exc
-        await coordinator.trigger_poll()
-
-
-async def service_handle_restart_charger(service_call: ServiceCall) -> None:
-    """Handle the restart_charger service call."""
-    _LOGGER.debug("Called restart charger")
-    _LOGGER.warning(
-        "The 'restart_charger' action is deprecated and will be removed in a future release. "
-        "Use the 'Restart charger' button entity instead"
-    )
-    for coordinator, obj in iter_objects(service_call, mustbe=Charger):
-        _LOGGER.debug("  >> to %s", obj.id)
-        try:
-            await obj.command("restart_charger")
-        except Exception as exc:
-            raise HomeAssistantError(f"Command 'restart_charger' failed: {exc}") from exc
-        await coordinator.trigger_poll()
-
-
-async def service_handle_upgrade_firmware(service_call: ServiceCall) -> None:
-    """Handle the upgrade_firmware service call."""
-    _LOGGER.debug("Called update firmware")
-    _LOGGER.warning(
-        "The 'upgrade_firmware' action is deprecated and will be removed in a future "
-        "release. Use the 'Upgrade firmware' button entity instead"
-    )
-    for coordinator, obj in iter_objects(service_call, mustbe=Charger):
-        _LOGGER.debug("  >> to %s", obj.id)
-        try:
-            await obj.command("upgrade_firmware")
-        except Exception as exc:
-            raise HomeAssistantError(f"Command 'upgrade_firmware' failed: {exc}") from exc
-        await coordinator.trigger_poll()
-
-
 async def service_handle_limit_current(service_call: ServiceCall) -> None:
     """Handle the limit_current service call."""
     _LOGGER.debug("Called set current limit")
@@ -367,16 +247,6 @@ async def service_handle_send_command(service_call: ServiceCall) -> None:
 async def async_setup_services(hass: HomeAssistant) -> None:
     """Set up services for zaptec."""
     services: list[tuple[str, vol.Schema, TServiceHandler]] = [
-        ("stop_charging", CHARGER_ID_SCHEMA, service_handle_stop_charging),
-        ("resume_charging", CHARGER_ID_SCHEMA, service_handle_resume_charging),
-        ("authorize_charging", CHARGER_ID_SCHEMA, service_handle_authorize_charging),
-        (
-            "deauthorize_charging",
-            CHARGER_ID_SCHEMA,
-            service_handle_deauthorize_charging,
-        ),
-        ("restart_charger", CHARGER_ID_SCHEMA, service_handle_restart_charger),
-        ("upgrade_firmware", CHARGER_ID_SCHEMA, service_handle_upgrade_firmware),
         ("limit_current", LIMIT_CURRENT_SCHEMA, service_handle_limit_current),
         ("send_command", SEND_COMMAND_SCHEMA, service_handle_send_command),
     ]
