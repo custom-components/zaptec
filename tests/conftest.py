@@ -53,6 +53,9 @@ def make_installation(data: dict[str, Any], *, chargers: Iterable[MagicMock] = (
     install.stream_main = AsyncMock(return_value=None)
     install.stream_close = AsyncMock(return_value=None)
     install.set_limit_current = AsyncMock()
+    # Installation is a Mapping, so `spec` alone gives the double a __len__ of 0 and
+    # makes it falsy, unlike any real populated installation.
+    install.__len__.return_value = len(data)
     return install
 
 

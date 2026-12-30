@@ -13,6 +13,7 @@
 * Added hourly energy statistics per charger for the Energy Dashboard, based on
   completed charge sessions (#416)
 * Enforced a 6 A minimum for the charger minimum-current setting and improved setting-error messages (#429)
+* Devices of chargers that are no longer selected are now removed (#424)
 * Fixed charging commands failing when `FinalStopActive` is missing (#467; ha-zaptec-community/pyzaptec#6)
 * Expanded the supported Pydantic range and updated its minimum version (#451, #470)
 * Fixed the Zaptec actions only reaching the chargers of the first account when
