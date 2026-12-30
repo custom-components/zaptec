@@ -9,7 +9,7 @@
   package https://github.com/ha-zaptec-community/pyzaptec (#467)
 * CI, devcontainer and project setup fixes (#470)
 * Replaces via_device with via_device_id to avoid deprecation warning (#447)
-* **Breaking:** Minimum supported Home Assistant version is now 2026.8 (#447)
+* **Breaking:** Minimum supported Home Assistant version is now 2026.10 (#447)
 * Added hourly energy statistics per charger for the Energy Dashboard, based on
   completed charge sessions (#416)
 * Enforced a 6 A minimum for the charger minimum-current setting and improved setting-error messages (#429)
