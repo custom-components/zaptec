@@ -44,7 +44,7 @@ class ZaptecNumber[ZaptecObjectT: ZaptecBase](ZaptecBaseEntity[ZaptecObjectT], N
         _LOGGER.debug(
             "Setting %s.%s to <%s> %s   (in %s)",
             self.__class__.__qualname__,
-            self.zaptec_key,
+            self.api_field,
             type(value).__qualname__,
             value,
             self.zaptec_obj.qual_id,
@@ -111,7 +111,7 @@ class ZaptecSettingNumber(ZaptecNumber[Charger]):
         self._log_number(value)
         if not self.entity_description.setting:
             raise HomeAssistantError(
-                f"No setting for {self.__class__.__qualname__}.{self.zaptec_key}"
+                f"No setting for {self.__class__.__qualname__}.{self.api_field}"
             )
         try:
             await self.zaptec_obj.set_settings({self.entity_description.setting: value})
@@ -157,7 +157,7 @@ class ZaptecNumberEntityDescription(ZaptecEntityDescription, NumberEntityDescrip
 INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
     ZaptecNumberEntityDescription(
         key="available_current",
-        zaptec_key="AvailableCurrent",
+        api_field="AvailableCurrent",
         translation_key="available_current",
         device_class=NumberDeviceClass.CURRENT,
         native_min_value=0,
@@ -168,7 +168,7 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
     ),
     ZaptecNumberEntityDescription(
         key="three_to_one_phase_switch_current",
-        zaptec_key="ThreeToOnePhaseSwitchCurrent",
+        api_field="ThreeToOnePhaseSwitchCurrent",
         translation_key="three_to_one_phase_switch_current",
         device_class=NumberDeviceClass.CURRENT,
         native_min_value=0,
@@ -182,7 +182,7 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
 CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
     ZaptecNumberEntityDescription(
         key="charger_min_current",
-        zaptec_key="ChargerMinCurrent",
+        api_field="ChargerMinCurrent",
         translation_key="charger_min_current",
         device_class=NumberDeviceClass.CURRENT,
         entity_category=EntityCategory.CONFIG,
@@ -195,7 +195,7 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
     ),
     ZaptecNumberEntityDescription(
         key="charger_max_current",
-        zaptec_key="ChargerMaxCurrent",
+        api_field="ChargerMaxCurrent",
         translation_key="charger_max_current",
         device_class=NumberDeviceClass.CURRENT,
         entity_category=EntityCategory.CONFIG,
@@ -208,7 +208,7 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
     ),
     ZaptecNumberEntityDescription(
         key="hmi_brightness",
-        zaptec_key="HmiBrightness",
+        api_field="HmiBrightness",
         translation_key="hmi_brightness",
         entity_category=EntityCategory.CONFIG,
         icon="mdi:brightness-6",

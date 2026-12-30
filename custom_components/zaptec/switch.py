@@ -131,14 +131,14 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = []
 CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
     ZaptecSwitchEntityDescription(
         key="charger_operation_mode",
-        zaptec_key="ChargerOperationMode",
+        api_field="ChargerOperationMode",
         translation_key="charger_operation_mode",
         device_class=SwitchDeviceClass.SWITCH,
         cls=ZaptecChargeSwitch,
     ),
     ZaptecSwitchEntityDescription(
         key="permanent_cable_lock",
-        zaptec_key="PermanentCableLock",
+        api_field="PermanentCableLock",
         translation_key="permanent_cable_lock",
         entity_category=EntityCategory.CONFIG,
         cls=ZaptecCableLockSwitch,

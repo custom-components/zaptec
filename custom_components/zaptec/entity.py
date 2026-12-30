@@ -32,7 +32,7 @@ class KeyUnavailableError(Exception):
 class ZaptecEntityDescription(EntityDescription):
     """Class describing Zaptec entities."""
 
-    zaptec_key: str
+    api_field: str
     cls: type[ZaptecBaseEntity[Any]]
 
 
@@ -49,7 +49,7 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
     _prev_available: bool = True  # Assume the entity is available at start for logging
     _log_attribute: str | None = None
     """The attribute to log when the value changes."""
-    _log_zaptec_key: str | list[str] | None
+    _log_api_fields: str | list[str] | None
 
     def __init__(
         self,
@@ -66,11 +66,11 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
         self._attr_unique_id = f"{zaptec_object.id}_{description.key}"
         self._attr_device_info = device_info
 
-        # Set the zaptec attribute for logging. Inheriting classes can override
+        # Set the zaptec API field for logging. Inheriting classes can override
         # this to change the default behavior. None means that the entity
         # doesn't use any attributes from Zaptec.
-        if not hasattr(self, "_log_zaptec_key"):
-            self._log_zaptec_key = description.zaptec_key
+        if not hasattr(self, "_log_api_fields"):
+            self._log_api_fields = description.api_field
 
         # Call this last if the inheriting class needs to do some addition
         # initialization
@@ -120,7 +120,7 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
 
         """
         obj = self.zaptec_obj
-        key = key or self.zaptec_key
+        key = key or self.api_field
         for k in key.split("."):
             try:
                 obj = obj.get(k, default)  # type: ignore[arg-type, assignment]
@@ -146,7 +146,7 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
     @property
     def _log_zaptec_attribute(self) -> str:
         """Get the zaptec attribute name for logging."""
-        v = self._log_zaptec_key
+        v = self._log_api_fields
         if v is None:
             return ""
         if isinstance(v, str):
@@ -211,9 +211,9 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
         return self.entity_description.key
 
     @property
-    def zaptec_key(self) -> str:
-        """Helper to retrieve the Zaptec key from the entity description."""
-        return self.entity_description.zaptec_key
+    def api_field(self) -> str:
+        """Helper to retrieve the Zaptec API field from the entity description."""
+        return self.entity_description.api_field
 
     async def trigger_poll(self) -> None:
         """Trigger a poll for this entity."""

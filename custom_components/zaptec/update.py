@@ -29,7 +29,7 @@ class ZaptecUpdate(ZaptecBaseEntity[Charger], UpdateEntity):  # type: ignore[mis
     # What to log on entity update
     _log_attribute = "_attr_installed_version"
     # This entity use several attributes from Zaptec
-    _log_zaptec_key: Final = ["FirmwareCurrentVersion", "FirmwareAvailableVersion"]  # type: ignore[misc]
+    _log_api_fields: Final = ["FirmwareCurrentVersion", "FirmwareAvailableVersion"]  # type: ignore[misc]
 
     @callback
     def _update_from_zaptec(self) -> None:
@@ -65,7 +65,7 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = []
 CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
     ZapUpdateEntityDescription(
         key="firmware_update",
-        zaptec_key="N/A",  # Unused
+        api_field="N/A",  # Unused
         translation_key="firmware_update",
         device_class=UpdateDeviceClass.FIRMWARE,
         entity_category=const.EntityCategory.CONFIG,

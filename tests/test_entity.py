@@ -157,16 +157,16 @@ async def test_log_zaptec_attribute_formats_none_str_iterable_and_scalar_keys(
     coordinator = manager.device_coordinators["chg-mock-1"]
     entity = _entity_from_coordinator(coordinator)
 
-    entity._log_zaptec_key = None  # noqa: SLF001
+    entity._log_api_fields = None  # noqa: SLF001
     assert entity._log_zaptec_attribute == ""  # noqa: SLF001
 
-    entity._log_zaptec_key = "foo"  # noqa: SLF001
+    entity._log_api_fields = "foo"  # noqa: SLF001
     assert entity._log_zaptec_attribute == ".foo"  # noqa: SLF001
 
-    entity._log_zaptec_key = ["foo", "bar"]  # noqa: SLF001
+    entity._log_api_fields = ["foo", "bar"]  # noqa: SLF001
     assert entity._log_zaptec_attribute == ".foo and .bar"  # noqa: SLF001
 
-    entity._log_zaptec_key = 42  # noqa: SLF001
+    entity._log_api_fields = 42  # noqa: SLF001
     assert entity._log_zaptec_attribute == ".42"  # noqa: SLF001
 
 

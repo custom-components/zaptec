@@ -28,6 +28,8 @@
 * The charger's serial number is now shown on its device page (#388)
 * **Breaking:** The interface towards pyzaptec is now using Zaptec's PascalCase
   naming scheme for attributes and commands, not the custom snake_case (#481)
+* Added field `api_field`  in each entity definition to select the API field
+  to retrieve from Zaptec (instead of autogenerating it) (#481)
 
 ## 0.8.8
 

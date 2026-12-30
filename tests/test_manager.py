@@ -396,7 +396,7 @@ def _device_link_setup(
 def test_charger_device_links_to_installation_device(monkeypatch: pytest.MonkeyPatch) -> None:
     """Chargers point at the installation's device registry id, not its identifiers."""
     manager, install, charger, registry = _device_link_setup(monkeypatch, {"inst-1", CHARGER_ID})
-    description = ZaptecEntityDescription(key="test", zaptec_key="Test", cls=FakeEntity)  # type: ignore[arg-type]
+    description = ZaptecEntityDescription(key="test", api_field="Test", cls=FakeEntity)  # type: ignore[arg-type]
 
     _, charger_entity = manager.create_entities_from_zaptec([description], [description])
 
@@ -422,7 +422,7 @@ def test_charger_device_without_tracked_installation_has_no_link(
 ) -> None:
     """An untracked installation gets no device, so the charger is not linked to one."""
     manager, _, charger, registry = _device_link_setup(monkeypatch, {CHARGER_ID})
-    description = ZaptecEntityDescription(key="test", zaptec_key="Test", cls=FakeEntity)  # type: ignore[arg-type]
+    description = ZaptecEntityDescription(key="test", api_field="Test", cls=FakeEntity)  # type: ignore[arg-type]
 
     (charger_entity,) = manager.create_entities_from_zaptec([description], [description])
 
