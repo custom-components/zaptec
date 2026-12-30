@@ -10,9 +10,13 @@
 * CI, devcontainer and project setup fixes (#470)
 * Replaces via_device with via_device_id to avoid deprecation warning (#447)
 * **Breaking:** Minimum supported Home Assistant version is now 2026.8 (#447)
+* Added hourly energy statistics per charger for the Energy Dashboard, based on
+  completed charge sessions (#416)
 * Enforced a 6 A minimum for the charger minimum-current setting and improved setting-error messages (#429)
 * Fixed charging commands failing when `FinalStopActive` is missing (#467; ha-zaptec-community/pyzaptec#6)
 * Expanded the supported Pydantic range and updated its minimum version (#451, #470)
+* Error messages show why Zaptec rejected a change or command, such as Zaptec Sense
+  managing the installation (#427; ha-zaptec-community/pyzaptec#10)
 * Fixed broken Zaptec help links in the README (#463)
 * Improved Home Assistant dependency compatibility checks and rate-limit handling (#469)
 * Added retries for temporary service-unavailable errors in dependency checks (#471)
