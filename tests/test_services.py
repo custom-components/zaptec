@@ -11,10 +11,10 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
+import probatio as vol
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pyzaptec import Charger
-import voluptuous as vol
 import yaml
 
 from custom_components.zaptec.const import DOMAIN

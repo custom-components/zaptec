@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import traceback
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -50,7 +50,7 @@ async def _get_diagnostics(
 ) -> dict[str, Any]:
     """Return diagnostics for a device."""
 
-    out = {}
+    out: dict[str, Any] = {}
     manager: ZaptecManager = config_entry.runtime_data
     zaptec: Zaptec = manager.zaptec
 
@@ -82,7 +82,7 @@ async def _get_diagnostics(
     try:
         api = out.setdefault("api", {})
 
-        async def request(url: str) -> dict | list:
+        async def request(url: str) -> Any:
             """Make an API request and return the result."""
             try:
                 result = await zaptec.request(url)
@@ -99,14 +99,14 @@ async def _get_diagnostics(
             else:
                 return result
 
-        def add(url: str, obj: dict | list, ctx: str = "") -> None:
+        def add(url: str, obj: Any, ctx: str = "") -> None:
             api[redact(url, ctx=ctx)] = redact(obj, ctx=ctx)
 
         data = await request(url := "installation")
         installation_ids = [inst["Id"] for inst in data.get("Data", [])]
         add(url, data, ctx="installation")
 
-        charger_in_circuits_ids = []
+        charger_in_circuits_ids: list[str] = []
         for inst_id in installation_ids:
             data = await request(url := f"installation/{inst_id}/hierarchy")
 
@@ -142,7 +142,7 @@ async def _get_diagnostics(
     try:
 
         def addmap(k: str, v: ZaptecBase) -> dict:
-            obj = {
+            obj: dict[str, Any] = {
                 "__key": k,
                 "qual_id": v.qual_id,
             }
@@ -188,7 +188,7 @@ async def _get_diagnostics(
     #
     try:
         # 2nd pass to replace any newer redacted text within the output.
-        out = redact(out, second_pass=True)
+        out = cast(dict[str, Any], redact(out, second_pass=True))
     except Exception as err:
         add_failure(err)
 

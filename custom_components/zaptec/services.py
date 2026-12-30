@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Generator
+from collections.abc import Callable, Coroutine, Generator
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 import homeassistant.helpers.config_validation as cv
+import probatio as vol
 from pyzaptec import Charger, Installation
-import voluptuous as vol
 
 from .const import DOMAIN
 from .errors import api_call_error
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-TServiceHandler = Callable[[ServiceCall], Awaitable[None]]
+TServiceHandler = Callable[[ServiceCall], Coroutine[Any, Any, None]]
 
 LIMIT_CURRENT_SCHEMA = vol.Schema(
     vol.All(
