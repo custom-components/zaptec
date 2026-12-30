@@ -23,7 +23,7 @@
   `<name> Installation` diagnostics sensors (#388)
 * The charger's serial number is now shown on its device page (#388)
 * **Breaking:** The interface towards pyzaptec is now using Zaptec's PascalCase
-  naming scheme for attributes and commands, not the custom snake_case.
+  naming scheme for attributes and commands, not the custom snake_case (#481)
 
 ## 0.8.8
 
