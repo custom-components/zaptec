@@ -403,9 +403,14 @@ https://github.com/custom-components/zaptec/issues/176#issuecomment-3104485671).
 ```
 
 The codes are listed in the API constants under `ErrorCodes`, where 528 is
-`DeviceCommandRejected`. pyzaptec provides both values on `RequestError` as
-`zaptec_code` and `zaptec_details`, and `api_call_error()` in `errors.py` turns
-them into a translated error message.
+`DeviceCommandRejected`.
+
+Seen in the past, appears fixed (Dec 2026): `DeAuthorizeAndStop` (10001) returned
+this error, although the command was carried out (#437).
+
+pyzaptec provides both values on `RequestError` as `zaptec_code` and
+`zaptec_details`, and `api_call_error()` in `errors.py` turns them into a
+translated error message.
 
 ## SignedMeterValue
 
