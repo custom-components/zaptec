@@ -217,8 +217,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             ),
         )
 
-    async_delete_role_issues(hass, entry.entry_id, keep=tracked_devices)
-
     # One statistics coordinator per tracked charger, backdating hourly energy
     # into the Energy Dashboard. Recorder is an after_dependency, so
     # if it's disabled we skip only this feed, not the whole integration.
@@ -281,13 +279,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if c.id in manager.tracked_devices and (iid := c.get("InstallationId"))
     }
 
-    _cleanup_devices(
-        hass,
-        entry,
-        manager.tracked_devices | installation_ids,
-        circuit_ids,
-        check_untracked=check_untracked,
-    )
+    keep = manager.tracked_devices | installation_ids
+
+    _cleanup_devices(hass, entry, keep, circuit_ids, check_untracked=check_untracked)
+    if all_selected_present:
+        async_delete_role_issues(hass, entry.entry_id, keep=keep)
 
     # Import the energy statistics in the background, as this can be slow
     for stats_co in manager.statistics_coordinators.values():

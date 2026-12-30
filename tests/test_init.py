@@ -546,6 +546,8 @@ async def test_setup_entry_keeps_installation_missing_from_the_response(
     entry.add_to_hass(hass)
     installation = _add_device(device_registry, entry, "inst-mock-1")
     entity_id = _add_entity(entity_registry, entry, installation, "inst-mock-1_current")
+    issue_id = f"insufficient_role_{entry.entry_id}_inst-mock-1"
+    _create_issue(hass, issue_id)
     charger = mock_zaptec.chargers[0]
     charger.installation = None
     charger.get.side_effect = {"InstallationId": "inst-mock-1"}.get
@@ -562,6 +564,7 @@ async def test_setup_entry_keeps_installation_missing_from_the_response(
     assert manager.tracked_devices == {"chg-mock-1"}
     assert device_registry.async_get(installation.id) is not None
     assert entity_registry.async_get(entity_id) is not None
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
@@ -648,3 +651,37 @@ async def test_setup_removes_role_issues_of_untracked_installations(
     await setup_integration(hass, mock_config_entry, mock_zaptec)
 
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+@pytest.mark.parametrize(
+    ("configured", "expect_removed"),
+    [
+        (["chg-mock-1"], True),
+        # A selected charger is missing, so its installation can be missing too.
+        (["chg-mock-1", "chg-gone-from-api"], False),
+    ],
+)
+async def test_setup_keeps_ignored_role_issue_on_incomplete_response(
+    hass: HomeAssistant, mock_zaptec: MagicMock, configured: list[str], expect_removed: bool
+) -> None:
+    """An ignored issue is only deleted when all selected chargers were returned."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_USERNAME: "user",
+            CONF_PASSWORD: "pass",
+            CONF_MANUAL_SELECT: True,
+            CONF_CHARGERS: configured,
+        },
+    )
+    issue_id = f"insufficient_role_{entry.entry_id}_inst-gone"
+    _create_issue(hass, issue_id)
+    ir.async_ignore_issue(hass, DOMAIN, issue_id, ignore=True)
+
+    await setup_integration(hass, entry, mock_zaptec)
+
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    assert (issue is None) is expect_removed
+    if issue is not None:
+        assert issue.dismissed_version is not None
