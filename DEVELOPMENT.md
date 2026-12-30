@@ -391,28 +391,21 @@ Connected_Requesting --> Command: AuthorizeCharge --> State: Connected_Charging`
 
 Last observed Jul 2025
 
-## Command DeAuthorizeAndStop (10001) fails with 500
-
-Currently issuing the command DeauthorizeAndStop (code 10001 or
-"deauthorize_and_stop" in this integration) results in the HTTP error 500
-Internal server error. Despite the error, the command will be executed.
-
-Last observed Jul 2025
-
 ## Error codes on 500 Internal server error
 
 When the Zaptec cloud returns HTTP error 500 Internal server error, the payload
-will contain additional information. See the [discussion about 500 errors](
-https://github.com/custom-components/zaptec/issues/176#issuecomment-3104485671)
+contains Zaptec's own error code, and sometimes a readable reason in `Details`.
+See the [discussion about 500 errors](
+https://github.com/custom-components/zaptec/issues/176#issuecomment-3104485671).
 
 ```json
 {"Code":528,"Details":null,"StackTrace":null}
 ```
 
-It seems the error code can be looked up in constants under `ErrorCodes`, where
-528 corresponds to `DeviceCommandRejected`.
-
-Last observed Jul 2025
+The codes are listed in the API constants under `ErrorCodes`, where 528 is
+`DeviceCommandRejected`. pyzaptec provides both values on `RequestError` as
+`zaptec_code` and `zaptec_details`, and `api_call_error()` in `errors.py` turns
+them into a translated error message.
 
 ## SignedMeterValue
 
