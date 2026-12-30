@@ -15,6 +15,12 @@
 * Enforced a 6 A minimum for the charger minimum-current setting and improved setting-error messages (#429)
 * Fixed charging commands failing when `FinalStopActive` is missing (#467; ha-zaptec-community/pyzaptec#6)
 * Expanded the supported Pydantic range and updated its minimum version (#451, #470)
+* Fixed the Zaptec actions only reaching the chargers of the first account when
+  several accounts are set up (#419)
+* **Breaking:** Removed the deprecated actions `stop_charging`, `resume_charging`,
+  `authorize_charging`, `deauthorize_charging`, `restart_charger` and
+  `upgrade_firmware`. In automations, use `button.press` on the matching button
+  instead (#419)
 * Error messages show why Zaptec rejected a change or command, such as Zaptec Sense
   managing the installation (#427; ha-zaptec-community/pyzaptec#10)
 * Fixed broken Zaptec help links in the README (#463)

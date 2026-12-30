@@ -164,14 +164,12 @@ EV will by default start charging.
 To stop the charging from HA, this can be done in several ways:
 
 - Pressing the _"Stop charging"_ button, or
-- Turn off the _"Charging"_ switch, or
-- Send `zaptec.stop_charging` service call (deprecated)
+- Turn off the _"Charging"_ switch
 
 Similarly, starting the charging again can be done by:
 
 - Press the _"Resume charging"_ button, or
-- Turn on the _"Charging"_ switch, or
-- Send `zaptec.resume_charging` service call (deprecated)
+- Turn on the _"Charging"_ switch
 
 > [!TIP]
 > Zaptec will unlock the cable when charging is paused unless it is permanently
