@@ -18,6 +18,8 @@
   `authorize_charging`, `deauthorize_charging`, `restart_charger` and
   `upgrade_firmware`. In automations, use `button.press` on the matching button
   instead (#419)
+* Error messages show why Zaptec rejected a change or command, such as Zaptec Sense
+  managing the installation (#427; ha-zaptec-community/pyzaptec#10)
 * Fixed broken Zaptec help links in the README (#463)
 * Improved Home Assistant dependency compatibility checks and rate-limit handling (#469)
 * Added retries for temporary service-unavailable errors in dependency checks (#471)

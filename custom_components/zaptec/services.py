@@ -15,6 +15,7 @@ from pyzaptec import Charger, Installation
 import voluptuous as vol
 
 from .const import DOMAIN
+from .errors import api_call_error
 
 if TYPE_CHECKING:
     from .coordinator import ZaptecUpdateCoordinator
@@ -225,7 +226,7 @@ async def service_handle_limit_current(service_call: ServiceCall) -> None:
         try:
             await obj.set_limit_current(**limit_args)
         except Exception as exc:
-            raise HomeAssistantError(f"Limit current failed: {exc}") from exc
+            raise api_call_error(exc, "Limit current") from exc
         await coordinator.trigger_poll()
 
 
@@ -240,7 +241,7 @@ async def service_handle_send_command(service_call: ServiceCall) -> None:
         try:
             await obj.command(command)
         except Exception as exc:
-            raise HomeAssistantError(f"Command '{command}' failed: {exc}") from exc
+            raise api_call_error(exc, f"Command '{command}'") from exc
         await coordinator.trigger_poll()
 
 
