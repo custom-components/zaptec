@@ -10,6 +10,7 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
+import probatio as vol
 from pyzaptec import (
     AuthenticationError,
     Charger,
@@ -19,7 +20,6 @@ from pyzaptec import (
     RequestTimeoutError,
     Zaptec,
 )
-import voluptuous as vol
 
 from .const import CONF_CHARGERS, CONF_MANUAL_SELECT, CONF_PREFIX, DOMAIN
 
@@ -113,7 +113,7 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
         suggested_values: dict[str, Any] = {}
         if self.source == SOURCE_RECONFIGURE:
             reconfigure_entry = self._get_reconfigure_entry()
-            suggested_values = reconfigure_entry.data
+            suggested_values = dict(reconfigure_entry.data)
         return suggested_values
 
     def finalize_user_input(self, user_input: dict[str, Any]) -> ConfigFlowResult:
