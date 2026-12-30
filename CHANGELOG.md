@@ -2,6 +2,9 @@
 
 ## Next version
 
+* Report exhausted API retries as a connection error, not invalid credentials,
+  when selecting chargers during configuration (#465)
+* Temporary Zaptec API and retry errors during initial setup now trigger automatic retries (#465)
 * Migration of the API facing parts of the integrating to a self contained
   package https://github.com/ha-zaptec-community/pyzaptec (#467)
 * CI, devcontainer and project setup fixes (#470)
@@ -13,6 +16,14 @@
 * Devices of chargers that are no longer selected are now removed (#424)
 * Fixed charging commands failing when `FinalStopActive` is missing (#467; ha-zaptec-community/pyzaptec#6)
 * Expanded the supported Pydantic range and updated its minimum version (#451, #470)
+* Fixed the Zaptec actions only reaching the chargers of the first account when
+  several accounts are set up (#419)
+* **Breaking:** Removed the deprecated actions `stop_charging`, `resume_charging`,
+  `authorize_charging`, `deauthorize_charging`, `restart_charger` and
+  `upgrade_firmware`. In automations, use `button.press` on the matching button
+  instead (#419)
+* Error messages show why Zaptec rejected a change or command, such as Zaptec Sense
+  managing the installation (#427; ha-zaptec-community/pyzaptec#10)
 * Fixed broken Zaptec help links in the README (#463)
 * Improved Home Assistant dependency compatibility checks and rate-limit handling (#469)
 * Added retries for temporary service-unavailable errors in dependency checks (#471)
