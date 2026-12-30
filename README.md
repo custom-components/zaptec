@@ -60,12 +60,19 @@ Confirmed to work with Zaptec products
   [here](https://www.home-assistant.io/common-tasks/general/#defining-a-custom-polling-interval),
   will have unexpected effects. If the automatic polling is turned off, not all
   the data in the integration will update properly.
-* Using the _Energy Meter_ entity as an input to the Energy Dashboard will give values that are delayed by 1 hour
-  in the graphs (see [issue 162](https://github.com/custom-components/zaptec/issues/162) for details).
-  There is a plan to solve this in [issue 300](https://github.com/custom-components/zaptec/issues/300), but until that is implemented,
-  a workaround is to use the more frequently updated _Session total charge_ entity instead. This reduces the delay-issue,
-  but has a separate drawback where a restart of Home Assistant during a charging session can give a fake spike in the logged
-  consumption that needs to be manually edited using "Adjust sum" in the Statistics tab of the Developer tools dashboard.
+* Using the _Energy Meter_ entity directly as an input to the Energy Dashboard will still give values delayed by up to an hour
+  in the graphs, since that entity reflects live (polling-delayed) state (see [issue 162](https://github.com/custom-components/zaptec/issues/162)).
+  Each tracked charger now also gets a separate, invisible statistics feed (backdated hourly from Zaptec's charge history)
+  that appears in the Energy Dashboard's device picker
+  as `<charger name> Energy` - use that entry instead of _Energy Meter_ or _Session total charge_ for accurate,
+  correctly-timed consumption graphs.
+  It is built from completed charge sessions and imported hourly, so a session's energy only appears after the
+  session has ended. This can take days if the car stays plugged in. Use it for accurate historical graphs, and
+  the _Energy Meter_ sensor for the live view.
+  The Zaptec account needs the Owner role on the charger. Without it, the entry isn't created.
+  This feed requires Home Assistant's [Recorder](https://www.home-assistant.io/integrations/recorder/)
+  integration (enabled by default). If you have disabled the recorder, the `<charger name> Energy` entry
+  simply isn't created - the rest of the integration continues to work as normal.
 * With only the _User_ role, Zaptec blocks most charger data and live updates. Online
   status and operating mode still work.
 
