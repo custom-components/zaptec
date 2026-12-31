@@ -330,6 +330,16 @@ def _serve(archive: list[dict]) -> Callable[..., AsyncGenerator[dict]]:
     return _get
 
 
+def _fail(err: ZaptecApiError) -> Callable[..., AsyncGenerator[dict]]:
+    """Return a `get_archived_sessions` that raises on the first iteration, like Zaptec."""
+
+    async def _get(**_period: datetime) -> AsyncGenerator[dict]:
+        raise err
+        yield  # Makes this a generator
+
+    return _get
+
+
 @pytest.fixture
 def archive() -> list[dict]:
     """The sessions in Zaptec's archive. Tests can change it between imports."""
@@ -446,7 +456,7 @@ async def test_backfill_is_limited(
     mock_zaptec: MagicMock,
     archive: list[dict],
 ) -> None:
-    """Hours before the backfill period are left out, also of a session that ends in it."""
+    """Hours before the backfill period are left out of a session that ends in it."""
     oldest = datetime.fromisoformat(NOW).replace(minute=0) - timedelta(
         days=ZAPTEC_STATISTICS_BACKFILL_DAYS
     )
@@ -614,6 +624,7 @@ async def test_long_session_keeps_older_sessions(
 ) -> None:
     """A session that started before the re-read week doesn't erase others from that time."""
     archive += [
+        _charge("2025-12-31T10", 4.0),
         _charge("2026-01-01T10", 1.0),
         _charge("2026-01-05T10", 2.0),
         _charge("2026-01-14T10", 5.0),
@@ -633,11 +644,12 @@ async def test_long_session_keeps_older_sessions(
     await _next_import(hass, freezer)
 
     assert await _stored_sums(hass) == [
-        ("2026-01-01T10", 1.0),
-        ("2026-01-04T10", 11.0),
-        ("2026-01-05T10", 13.0),
-        ("2026-01-14T10", 18.0),
-        ("2026-01-15T11", 38.0),
+        ("2025-12-31T10", 4.0),
+        ("2026-01-01T10", 5.0),
+        ("2026-01-04T10", 15.0),
+        ("2026-01-05T10", 17.0),
+        ("2026-01-14T10", 22.0),
+        ("2026-01-15T11", 42.0),
     ]
 
 
@@ -711,7 +723,7 @@ async def test_missing_owner_role_warns_once(
     err: ZaptecApiError,
 ) -> None:
     """Without the Owner role there is one warning, not one every hour."""
-    charger.get_archived_sessions.side_effect = err
+    charger.get_archived_sessions.side_effect = _fail(err)
 
     await _setup_and_import(hass, mock_config_entry, mock_zaptec)
     await _next_import(hass, freezer)
@@ -733,7 +745,7 @@ async def test_other_errors_are_reported_as_failed_update(
     err: ZaptecApiError,
 ) -> None:
     """Other API errors are logged as such, and don't affect the rest of the integration."""
-    charger.get_archived_sessions.side_effect = err
+    charger.get_archived_sessions.side_effect = _fail(err)
 
     await _setup_and_import(hass, mock_config_entry, mock_zaptec)
 
@@ -755,7 +767,7 @@ async def test_import_resumes_after_an_error(
 ) -> None:
     """The next hourly import still runs after a failed one."""
     archive.append(_charge("2026-01-14T10", 2.0))
-    charger.get_archived_sessions.side_effect = err
+    charger.get_archived_sessions.side_effect = _fail(err)
     await _setup_and_import(hass, mock_config_entry, mock_zaptec)
     assert await _stored_sums(hass) == []
 
