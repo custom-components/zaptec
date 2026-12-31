@@ -371,7 +371,7 @@ async def test_charge_switch_needs_a_valid_command(
 
 
 @pytest.mark.parametrize(
-    ("valid_command", "available", "unavailable"),
+    ("valid_command", "available_key", "unavailable_key"),
     [
         pytest.param("ResumeCharging", "resume_charging", "stop_charging_final", id="paused"),
         pytest.param(
@@ -385,16 +385,16 @@ async def test_button_needs_a_valid_command(
     mock_zaptec: MagicMock,
     charger: MagicMock,
     valid_command: str,
-    available: str,
-    unavailable: str,
+    available_key: str,
+    unavailable_key: str,
 ) -> None:
     """A button is only available when Zaptec accepts its command."""
     charger.is_command_valid.side_effect = lambda command: command == valid_command
     await setup_integration(hass, mock_config_entry, mock_zaptec)
 
-    entity_id = _entity_id(hass, "button", f"{CHARGER_ID}_{available}")
+    entity_id = _entity_id(hass, "button", f"{CHARGER_ID}_{available_key}")
     assert hass.states.get(entity_id).state == "unknown"
-    entity_id = _entity_id(hass, "button", f"{CHARGER_ID}_{unavailable}")
+    entity_id = _entity_id(hass, "button", f"{CHARGER_ID}_{unavailable_key}")
     assert hass.states.get(entity_id).state == "unavailable"
 
 
