@@ -1,7 +1,8 @@
 {
     "config": {
         "abort": {
-            "already_exists": "En instans med laddare finns redan."
+            "already_configured": "Kontot är redan konfigurerat",
+            "unique_id_mismatch": "Du måste använda samma konto som användes för att konfigurera integrationen."
         },
         "error": {
             "cannot_connect": "Det gick inte att ansluta",
@@ -15,6 +16,12 @@
                 "description": "Välj laddarna du vill lägga till i Home Assistant.",
                 "data": {
                     "chargers": "Laddare"
+                }
+            },
+            "reauth_confirm": {
+                "title": "Autentiseringen har upphört att gälla för {name}",
+                "data": {
+                    "password": "Lösenord"
                 }
             },
             "reconfigure": {

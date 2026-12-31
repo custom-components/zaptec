@@ -1,7 +1,8 @@
 {
     "config": {
         "abort": {
-            "already_exists": "Ein Zaptec-instans finst allereie."
+            "already_configured": "Kontoen er allereie konfigurert",
+            "unique_id_mismatch": "Du må bruke den same kontoen som vart brukt til å konfigurere integrasjonen."
         },
         "error": {
             "cannot_connect": "Klarte ikkje å kople til",
@@ -15,6 +16,12 @@
                 "description": "Vel ladarane du vil leggje til i Home Assistant.",
                 "data": {
                     "chargers": "Ladarar"
+                }
+            },
+            "reauth_confirm": {
+                "title": "Autentiseringa er utgått for {name}",
+                "data": {
+                    "password": "Passord"
                 }
             },
             "reconfigure": {

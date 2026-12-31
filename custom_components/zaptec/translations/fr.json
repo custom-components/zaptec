@@ -1,7 +1,8 @@
 {
     "config": {
         "abort": {
-            "already_exists": "Une instance de Zaptec existe déjà."
+            "already_configured": "Le compte est déjà configuré",
+            "unique_id_mismatch": "Vous devez utiliser le même compte que celui utilisé pour configurer l'intégration."
         },
         "error": {
             "cannot_connect": "Échec de la connexion",
@@ -15,6 +16,12 @@
                 "description": "Sélectionnez les bornes de recharge que vous souhaitez ajouter à Home Assistant.",
                 "data": {
                     "chargers": "Bornes de recharge"
+                }
+            },
+            "reauth_confirm": {
+                "title": "L'authentification a expiré pour {name}",
+                "data": {
+                    "password": "Mot de passe"
                 }
             },
             "reconfigure": {
