@@ -5,6 +5,8 @@
 * Report exhausted API retries as a connection error, not invalid credentials,
   when selecting chargers during configuration (#465)
 * Temporary Zaptec API and retry errors during initial setup now trigger automatic retries (#465)
+* The config flow can be retried after a connection error when selecting chargers,
+  and keeps the submitted values (#491)
 * Migration of the API facing parts of the integrating to a self contained
   package https://github.com/ha-zaptec-community/pyzaptec (#467)
 * CI, devcontainer and project setup fixes (#470)
@@ -34,6 +36,7 @@
 * A weekly run validates against the latest pyzaptec `main` and Home Assistant (#477)
 * Move the tests to Home Assistant's test harness. They no longer need a Zaptec
   login (#414)
+* Added tests for the config flow and diagnostics (#490)
 * **Breaking:** Removed the state attributes from the `<name> Charger` and
   `<name> Installation` diagnostics sensors (#388)
 * The charger's serial number is now shown on its device page (#388)
