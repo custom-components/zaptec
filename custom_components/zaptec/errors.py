@@ -6,11 +6,13 @@ from http import HTTPStatus
 
 from homeassistant.exceptions import HomeAssistantError
 from pyzaptec import (
+    RETRYABLE_HTTP_STATUSES,
     ZCONST,
     AuthenticationError,
     InsufficientRoleError,
     RequestConnectionError,
     RequestError,
+    RequestRetryError,
     RequestTimeoutError,
 )
 
@@ -23,6 +25,19 @@ CODE_OPERATION_FAILED_DUE_TO_CHARGER_STATE = 538
 # Details phrases for "Automatic charging" (Zaptec Sense) and "Scheduled charging"
 APM_IN_USE = "when using APM"
 SCHEDULED_IN_USE = "scheduled power management"
+
+
+def is_temporary_error(exc: Exception) -> bool:
+    """Return whether a failed login or fetch can succeed when tried again later.
+
+    Not for commands and changes: Zaptec also uses HTTP 500 to reject those.
+    """
+    if isinstance(exc, RequestError):
+        return (
+            exc.error_code in RETRYABLE_HTTP_STATUSES
+            or exc.error_code == HTTPStatus.INTERNAL_SERVER_ERROR
+        )
+    return isinstance(exc, (RequestTimeoutError, RequestConnectionError, RequestRetryError))
 
 
 def _http_status(code: int) -> str:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Container
-from http import HTTPStatus
 import logging
 
 from homeassistant.components.recorder import DOMAIN as RECORDER_DOMAIN
@@ -15,18 +14,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.typing import ConfigType
-from pyzaptec import (
-    RETRYABLE_HTTP_STATUSES,
-    AuthenticationError,
-    Charger,
-    Installation,
-    RequestConnectionError,
-    RequestError,
-    RequestRetryError,
-    RequestTimeoutError,
-    Zaptec,
-    ZaptecApiError,
-)
+from pyzaptec import AuthenticationError, Charger, Installation, Zaptec, ZaptecApiError
 
 from .const import (
     CONF_CHARGERS,
@@ -41,6 +29,7 @@ from .const import (
     ZAPTEC_POLL_INTERVAL_INFO,
 )
 from .coordinator import ZaptecUpdateCoordinator, ZaptecUpdateOptions
+from .errors import is_temporary_error
 from .manager import ZaptecConfigEntry, ZaptecManager
 from .services import async_setup_services
 from .statistics import ZaptecStatisticsCoordinator
@@ -64,12 +53,7 @@ def _config_entry_error(
     """
     if isinstance(err, AuthenticationError):
         return ConfigEntryAuthFailed(str(err))
-    if isinstance(err, (RequestTimeoutError, RequestConnectionError, RequestRetryError)):
-        return ConfigEntryNotReady(str(err))
-    if isinstance(err, RequestError) and (
-        err.error_code in RETRYABLE_HTTP_STATUSES
-        or err.error_code == HTTPStatus.INTERNAL_SERVER_ERROR
-    ):
+    if is_temporary_error(err):
         return ConfigEntryNotReady(str(err))
     return ConfigEntryError(str(err))
 
