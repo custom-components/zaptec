@@ -127,6 +127,40 @@ async def test_new_password_reloads_the_entry_once(
     assert "has an update listener" not in caplog.text
 
 
+@pytest.mark.parametrize(
+    "password",
+    [
+        pytest.param("new", id="new password"),
+        # A rejected login stops the polling, so it must restart without changes too
+        pytest.param("pass", id="same password"),
+    ],
+)
+async def test_reconfigure_reloads_the_entry_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_zaptec: MagicMock,
+    password: str,
+) -> None:
+    """Reconfiguring restarts the polling, also when nothing changed."""
+    await setup_integration(hass, mock_config_entry, mock_zaptec)
+    hass.config_entries.async_update_entry(mock_config_entry, unique_id="user")
+    mock_zaptec.build.reset_mock()
+
+    flow = await mock_config_entry.start_reconfigure_flow(hass)
+    with (
+        patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec),
+        patch("custom_components.zaptec.config_flow.Zaptec", return_value=mock_zaptec),
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {**mock_config_entry.data, CONF_PASSWORD: password}
+        )
+        await hass.async_block_till_done()
+
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry.data[CONF_PASSWORD] == password
+    mock_zaptec.build.assert_awaited_once()
+
+
 async def test_rejected_login_during_the_first_poll_starts_reauth(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
 ) -> None:
