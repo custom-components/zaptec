@@ -173,6 +173,10 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
 
             errors["base"] = "no_chargers_selected"
 
+        # Leave out removed chargers, since the form can't be submitted with them
+        selected = self.get_suggested_values().get(CONF_CHARGERS, [])
+        selected = [charger_id for charger_id in selected if charger_id in self.chargers]
+
         schema = vol.Schema(
             {
                 vol.Required(CONF_CHARGERS): cv.multi_select(self.chargers),
@@ -183,7 +187,7 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
             step_id="chargers",
             data_schema=self.add_suggested_values_to_schema(
                 data_schema=schema,
-                suggested_values=self.get_suggested_values(),
+                suggested_values={CONF_CHARGERS: selected},
             ),
             errors=errors,
         )

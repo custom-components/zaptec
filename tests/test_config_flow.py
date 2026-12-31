@@ -44,12 +44,16 @@ def setup_entry() -> Iterator[AsyncMock]:
 
 @pytest.fixture
 def entry(hass: HomeAssistant) -> MockConfigEntry:
-    """An existing entry for the account."""
+    """An existing entry for the account. One of its chargers has been removed from Zaptec."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=USERNAME.lower(),
         data=CREDENTIALS
-        | {CONF_PREFIX: "Home", CONF_MANUAL_SELECT: True, CONF_CHARGERS: ["chg-old-1"]},
+        | {
+            CONF_PREFIX: "Home",
+            CONF_MANUAL_SELECT: True,
+            CONF_CHARGERS: ["chg-mock-1", "chg-removed-1"],
+        },
     )
     entry.add_to_hass(hass)
     return entry
@@ -245,13 +249,16 @@ async def test_reconfigure_recovers_from_errors_fetching_the_chargers(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
     assert result["step_id"] == "chargers"
     assert result["errors"] == {}
-    assert _suggested_values(result) == {CONF_CHARGERS: ["chg-old-1"]}
+    assert _suggested_values(result) == {CONF_CHARGERS: ["chg-mock-1"]}
 
 
 async def test_reconfigure_updates_the_entry(
-    hass: HomeAssistant, mock_zaptec: MagicMock, entry: MockConfigEntry, setup_entry: AsyncMock
+    hass: HomeAssistant, entry: MockConfigEntry, setup_entry: AsyncMock
 ) -> None:
-    """Reconfiguring suggests the current values, and updates and reloads the entry."""
+    """Reconfiguring suggests the current values, and updates and reloads the entry.
+
+    Removed chargers aren't suggested, since the form can't be submitted with them.
+    """
     result = await entry.start_reconfigure_flow(hass)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "reconfigure"
@@ -261,9 +268,9 @@ async def test_reconfigure_updates_the_entry(
     changes = current | {CONF_PASSWORD: "new", CONF_PREFIX: "Garage"}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], changes)
     assert result["step_id"] == "chargers"
-    assert _suggested_values(result) == {CONF_CHARGERS: ["chg-old-1"]}
+    assert _suggested_values(result) == {CONF_CHARGERS: ["chg-mock-1"]}
 
-    selection = {CONF_CHARGERS: [mock_zaptec.chargers[0].id]}
+    selection = _suggested_values(result)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], selection)
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.ABORT
