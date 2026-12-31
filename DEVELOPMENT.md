@@ -263,12 +263,7 @@ These are the integration tests. They use made-up test data and never need a
 Zaptec login. They run under the `pytest-homeassistant` harness, which requires
 Linux; use the Dev Container on Windows.
 
-To run the pyzaptec tests separately:
-
-1. Run `pyzaptec/scripts/test`
-
-Add `--skip-api` to skip tests requiring live Zaptec credentials. For the
-authoritative instructions, see the
+pyzaptec has its own tests; see the
 [pyzaptec development guide](https://github.com/ha-zaptec-community/pyzaptec/blob/main/DEVELOPMENT.md#test-and-lint).
 
 HA requires [95% coverage](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/test-coverage/)

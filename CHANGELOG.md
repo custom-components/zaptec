@@ -34,6 +34,7 @@
 * Added retries for temporary service-unavailable errors in dependency checks (#471)
 * Expanded development setup documentation and updated contributor guidance (#474)
 * CI tests with the `main` version of pyzaptec, except for releases (#476)
+* The development guide refers to pyzaptec's own guide for running its tests (#484)
 * Fixed mypy errors in the config flow, actions and diagnostics (#486)
 * Releases are validated and drafted by the "Draft release" workflow (#477)
 * A weekly run validates against the latest pyzaptec `main` and Home Assistant (#477)
