@@ -143,7 +143,6 @@ async def test_reconfigure_reloads_the_entry_once(
 ) -> None:
     """Reconfiguring restarts the polling, also when nothing changed."""
     await setup_integration(hass, mock_config_entry, mock_zaptec)
-    hass.config_entries.async_update_entry(mock_config_entry, unique_id="user")
     mock_zaptec.build.reset_mock()
 
     flow = await mock_config_entry.start_reconfigure_flow(hass)

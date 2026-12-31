@@ -111,6 +111,7 @@ def mock_config_entry() -> MockConfigEntry:
         title="Mock Zaptec",
         data={CONF_USERNAME: "user", CONF_PASSWORD: "pass"},
         entry_id="mock_entry_1",
+        unique_id="user",
     )
 
 

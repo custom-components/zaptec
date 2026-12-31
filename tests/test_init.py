@@ -2,6 +2,7 @@
 
 from collections.abc import Collection
 from http import HTTPStatus
+import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
@@ -602,6 +603,32 @@ async def test_first_time_setup_maps_api_errors(
     mock_zaptec.build.assert_awaited_once()
     assert mock_config_entry.state is state
     assert any(mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH})) is reauth
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+@pytest.mark.parametrize("request_name", ["login", "build"])
+async def test_setup_retries_log_no_errors(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_zaptec: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+    request_name: str,
+) -> None:
+    """Home Assistant reports the failed setup, so Zaptec adds no error per retry."""
+    getattr(mock_zaptec, request_name).side_effect = RequestConnectionError("down")
+    mock_config_entry.add_to_hass(hass)
+
+    with patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec):
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+    assert mock_config_entry.reason == "down"
+    assert not [
+        r.getMessage()
+        for r in caplog.records
+        if r.name.startswith("custom_components.zaptec") and r.levelno >= logging.WARNING
+    ]
 
 
 def _create_issue(hass: HomeAssistant, issue_id: str) -> None:

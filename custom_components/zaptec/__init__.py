@@ -125,7 +125,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         await zaptec.login()
     except ZaptecApiError as err:
-        _LOGGER.error("Zaptec login failed: %s", err)
         raise _config_entry_error(err) from err
 
     # Get the structure of devices from Zaptec and determine the zaptec objects to track
@@ -135,7 +134,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             configured_chargers=configured_chargers,
         )
     except ZaptecApiError as err:
-        _LOGGER.error("Zaptec setup failed: %s", err)
         raise _config_entry_error(err) from err
     if not tracked_devices:
         msg = "No Zaptec installations or chargers found for this account or selection"
