@@ -252,7 +252,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Setup all platforms
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(async_reload_entry))
 
     # Setup the streams
     manager.create_streams()
@@ -387,8 +386,3 @@ async def async_unload_entry(hass: HomeAssistant, entry: ZaptecConfigEntry) -> b
 async def async_remove_entry(hass: HomeAssistant, entry: ZaptecConfigEntry) -> None:
     """Clean up after the config entry is removed."""
     async_delete_role_issues(hass, entry.entry_id)
-
-
-async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload config entry."""
-    await hass.config_entries.async_reload(entry.entry_id)

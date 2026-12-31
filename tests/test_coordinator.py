@@ -2,9 +2,10 @@
 
 from datetime import timedelta
 import logging
-from unittest.mock import AsyncMock, MagicMock, call
+from unittest.mock import AsyncMock, MagicMock, call, patch
 
-from homeassistant.config_entries import SOURCE_REAUTH
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.const import CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
@@ -72,13 +73,80 @@ async def test_rejected_login_during_a_poll_starts_one_reauth(
     assert len(list(mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH}))) == 1
 
 
+async def test_polling_resumes_after_reauth(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
+) -> None:
+    """Polling stops after a rejected login, and continues with the new password."""
+    manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
+    next_poll = timedelta(seconds=ZAPTEC_POLL_INTERVAL_IDLE + 2)
+    mock_zaptec.poll.side_effect = AuthenticationError("bad password")
+    await manager.device_coordinators["chg-mock-1"].async_refresh()
+    await hass.async_block_till_done()
+
+    mock_zaptec.poll.reset_mock()
+    async_fire_time_changed(hass, dt_util.utcnow() + next_poll)
+    await hass.async_block_till_done()
+    assert CHARGER_POLL not in mock_zaptec.poll.await_args_list
+
+    mock_zaptec.poll.side_effect = None
+    (flow,) = mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH})
+    with (
+        patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec),
+        patch("custom_components.zaptec.config_flow.Zaptec", return_value=mock_zaptec),
+    ):
+        await hass.config_entries.flow.async_configure(flow["flow_id"], {CONF_PASSWORD: "new"})
+        await hass.async_block_till_done()
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+
+    mock_zaptec.poll.reset_mock()
+    async_fire_time_changed(hass, dt_util.utcnow() + next_poll)
+    await hass.async_block_till_done()
+    assert CHARGER_POLL in mock_zaptec.poll.await_args_list
+
+
+async def test_new_password_reloads_the_entry_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_zaptec: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The reload comes from the config flow only."""
+    await setup_integration(hass, mock_config_entry, mock_zaptec)
+    mock_zaptec.build.reset_mock()
+
+    flow = await mock_config_entry.start_reauth_flow(hass)
+    with (
+        patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec),
+        patch("custom_components.zaptec.config_flow.Zaptec", return_value=mock_zaptec),
+    ):
+        await hass.config_entries.flow.async_configure(flow["flow_id"], {CONF_PASSWORD: "new"})
+        await hass.async_block_till_done()
+
+    assert mock_config_entry.data[CONF_PASSWORD] == "new"
+    mock_zaptec.build.assert_awaited_once()
+    assert "has an update listener" not in caplog.text
+
+
+async def test_rejected_login_during_the_first_poll_starts_reauth(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
+) -> None:
+    """Setup asks for a new password instead of retrying with the rejected one."""
+    mock_zaptec.poll.side_effect = AuthenticationError("bad password")
+    mock_config_entry.add_to_hass(hass)
+
+    with patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec):
+        assert not await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert len(list(mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH}))) == 1
+
+
 @pytest.mark.usefixtures("recorder_mock")
 async def test_rejected_login_during_a_statistics_import_starts_reauth(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
 ) -> None:
     """The statistics import also asks for a new password."""
-    # The stream task never ends, so waiting for the background import would hang
-    mock_zaptec.installations = []
     charger = mock_zaptec.chargers[0]
     charger.get_archived_sessions.side_effect = AuthenticationError("bad password")
 
