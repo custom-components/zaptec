@@ -126,14 +126,14 @@ async def test_device_diagnostics(
     ("url", "expected_results"),
     [
         # Without the installations, their details and hierarchy are not requested
-        ("installation", 4),
-        (f"installation/{INSTALLATION_ID}", 7),
+        pytest.param("installation", 4, id="installations"),
+        pytest.param(f"installation/{INSTALLATION_ID}", 7, id="installation"),
         # The circuit comes from the hierarchy
-        (f"installation/{INSTALLATION_ID}/hierarchy", 6),
+        pytest.param(f"installation/{INSTALLATION_ID}/hierarchy", 6, id="hierarchy"),
         # The charger is still found through the hierarchy
-        ("chargers", 7),
-        (f"chargers/{CHARGER_ID}", 7),
-        (f"chargers/{CHARGER_ID}/state", 7),
+        pytest.param("chargers", 7, id="chargers"),
+        pytest.param(f"chargers/{CHARGER_ID}", 7, id="charger"),
+        pytest.param(f"chargers/{CHARGER_ID}/state", 7, id="state"),
     ],
 )
 async def test_diagnostics_with_a_failing_request(
@@ -181,7 +181,7 @@ async def test_diagnostics_reports_an_unexpected_response(
     out = await async_get_config_entry_diagnostics(hass, mock_config_entry)
 
     assert set(out["api"]) == {"installation", "chargers"}
-    assert "got type bytes" in out["api"]["chargers"]["type error"]
+    assert all("got type bytes" in data["type error"] for data in out["api"].values())
 
 
 async def test_diagnostics_are_empty_after_an_unexpected_error(

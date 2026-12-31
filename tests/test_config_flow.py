@@ -46,7 +46,10 @@ def setup_entry() -> Iterator[AsyncMock]:
 def entry(hass: HomeAssistant) -> MockConfigEntry:
     """An existing entry for the account."""
     entry = MockConfigEntry(
-        domain=DOMAIN, unique_id=USERNAME.lower(), data=CREDENTIALS | {CONF_PREFIX: "Home"}
+        domain=DOMAIN,
+        unique_id=USERNAME.lower(),
+        data=CREDENTIALS
+        | {CONF_PREFIX: "Home", CONF_MANUAL_SELECT: True, CONF_CHARGERS: ["chg-old-1"]},
     )
     entry.add_to_hass(hass)
     return entry
@@ -59,6 +62,15 @@ async def _start_user_flow(hass: HomeAssistant, user_input: dict[str, Any]) -> C
     assert result["step_id"] == "user"
     assert result["errors"] == {}
     return await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
+
+
+def _suggested_values(result: ConfigFlowResult) -> dict[str, Any]:
+    """Return the values that a form is prefilled with."""
+    return {
+        str(key): key.description["suggested_value"]
+        for key in result["data_schema"].schema
+        if key.description
+    }
 
 
 async def test_user_flow_creates_an_entry(
@@ -190,29 +202,27 @@ async def test_charger_selection_reports_api_errors(
 
 
 async def test_reconfigure_updates_the_entry(
-    hass: HomeAssistant, mock_zaptec: MagicMock, entry: MockConfigEntry
+    hass: HomeAssistant, mock_zaptec: MagicMock, entry: MockConfigEntry, setup_entry: AsyncMock
 ) -> None:
-    """Reconfiguring suggests the current values and keeps what isn't changed."""
+    """Reconfiguring suggests the current values, and updates and reloads the entry."""
     result = await entry.start_reconfigure_flow(hass)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "reconfigure"
-    suggested = {
-        str(key): key.description["suggested_value"]
-        for key in result["data_schema"].schema
-        if key.description
-    }
-    assert suggested == entry.data
+    current = CREDENTIALS | {CONF_PREFIX: "Home", CONF_MANUAL_SELECT: True}
+    assert _suggested_values(result) == current
 
-    changes = CREDENTIALS | {CONF_PASSWORD: "new", CONF_MANUAL_SELECT: True}
+    changes = current | {CONF_PASSWORD: "new", CONF_PREFIX: "Garage"}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], changes)
     assert result["step_id"] == "chargers"
+    assert _suggested_values(result) == {CONF_CHARGERS: ["chg-old-1"]}
+
     selection = {CONF_CHARGERS: [mock_zaptec.chargers[0].id]}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], selection)
     await hass.async_block_till_done()
-
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
-    assert entry.data == {CONF_PREFIX: "Home"} | changes | selection
+    assert entry.data == changes | selection
+    setup_entry.assert_awaited_once()
 
 
 async def test_reconfigure_rejects_another_account(
@@ -236,8 +246,9 @@ async def test_reauth_updates_the_password(
     mock_zaptec: MagicMock,
     flow_zaptec: MagicMock,
     entry: MockConfigEntry,
+    setup_entry: AsyncMock,
 ) -> None:
-    """Reauthentication asks for a password until it works, and only changes that."""
+    """Reauthentication asks for a password until it works, then reloads the entry."""
     before = dict(entry.data)
     result = await entry.start_reauth_flow(hass)
     assert result["type"] is FlowResultType.FORM
@@ -259,4 +270,5 @@ async def test_reauth_updates_the_password(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
     assert entry.data == before | {CONF_PASSWORD: "new"}
+    setup_entry.assert_awaited_once()
     assert flow_zaptec.call_args.kwargs["username"] == USERNAME
