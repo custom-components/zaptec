@@ -130,7 +130,6 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
                 **reconfigure_entry.data,
                 **user_input,
             },
-            reload_even_if_entry_is_unchanged=False,
         )
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

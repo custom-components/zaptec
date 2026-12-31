@@ -10,10 +10,19 @@ import logging
 from typing import TYPE_CHECKING, cast
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from pyzaptec import Charger, Installation, Zaptec, ZaptecApiError, ZaptecBase, has_write_role
+from pyzaptec import (
+    AuthenticationError,
+    Charger,
+    Installation,
+    Zaptec,
+    ZaptecApiError,
+    ZaptecBase,
+    has_write_role,
+)
 
 from .const import (
     DOMAIN,
@@ -132,8 +141,9 @@ class ZaptecUpdateCoordinator(DataUpdateCoordinator[None]):
                 self.options.tracked_devices,
                 **self.options.poll_args,
             )
+        except AuthenticationError as err:
+            raise ConfigEntryAuthFailed(err) from err
         except ZaptecApiError as err:
-            _LOGGER.exception("Fetching data failed")
             raise UpdateFailed(err) from err
 
         if isinstance(self.options.zaptec_object, Installation):

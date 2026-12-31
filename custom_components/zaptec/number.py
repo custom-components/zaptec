@@ -24,6 +24,9 @@ from .manager import ZaptecConfigEntry, ZaptecEntityDescription
 
 _LOGGER = logging.getLogger(__name__)
 
+# pyzaptec limits the request rate, so actions need no limit
+PARALLEL_UPDATES = 0
+
 
 class ZaptecNumber[ZaptecObjectT: ZaptecBase](ZaptecBaseEntity[ZaptecObjectT], NumberEntity):
     """Base class for Zaptec number entities."""

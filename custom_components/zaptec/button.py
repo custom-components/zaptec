@@ -17,6 +17,9 @@ from .manager import ZaptecConfigEntry, ZaptecEntityDescription
 
 _LOGGER = logging.getLogger(__name__)
 
+# pyzaptec limits the request rate, so actions need no limit
+PARALLEL_UPDATES = 0
+
 
 class ZaptecButton(ZaptecBaseEntity[Charger], ButtonEntity):
     """Base class for Zaptec buttons."""

@@ -28,6 +28,11 @@
   instead (#419)
 * Error messages show why Zaptec rejected a change or command, such as Zaptec Sense
   managing the installation (#427; ha-zaptec-community/pyzaptec#10)
+* Home Assistant asks for the new password at the next update after Zaptec rejects the
+  login, not only after a reload (#498)
+* A lost connection to Zaptec no longer logs an error on every poll or setup retry (#498)
+* The integration reloads once after reauthenticating or reconfiguring, instead of twice
+  or, without changes, not at all (#498)
 * The password is no longer written to the debug log during reauthentication (#492)
 * Fixed broken Zaptec help links in the README (#463)
 * Improved Home Assistant dependency compatibility checks and rate-limit handling (#469)

@@ -20,6 +20,9 @@ from .manager import ZaptecConfigEntry, ZaptecEntityDescription
 
 _LOGGER = logging.getLogger(__name__)
 
+# The coordinator fetches the data, so updates need no limit
+PARALLEL_UPDATES = 0
+
 
 class ZaptecBinarySensor(ZaptecBaseEntity, BinarySensorEntity):
     """Base class for Zaptec binary sensors."""

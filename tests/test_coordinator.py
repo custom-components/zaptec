@@ -1,14 +1,17 @@
 """Behavior tests for ZaptecUpdateCoordinator, driven through the real harness."""
 
 from datetime import timedelta
-from unittest.mock import AsyncMock, MagicMock, call
+import logging
+from unittest.mock import AsyncMock, MagicMock, call, patch
 
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.const import CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
-from pyzaptec import ZaptecApiError
+from pyzaptec import AuthenticationError, RequestConnectionError, ZaptecApiError
 
 from custom_components.zaptec.const import (
     DOMAIN,
@@ -54,6 +57,164 @@ async def test_poll_failure_sets_update_failed(
     await head.async_refresh()
 
     assert head.last_update_success is False
+
+
+async def test_rejected_login_during_a_poll_starts_one_reauth(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
+) -> None:
+    """The user is asked once for a new password, however many coordinators fail."""
+    manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
+
+    mock_zaptec.poll.side_effect = AuthenticationError("bad password")
+    for coordinator in manager.all_coordinators:
+        await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    assert len(list(mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH}))) == 1
+
+
+async def test_polling_resumes_after_reauth(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
+) -> None:
+    """Polling stops after a rejected login, and continues with the new password."""
+    manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
+    next_poll = timedelta(seconds=ZAPTEC_POLL_INTERVAL_IDLE + 2)
+    mock_zaptec.poll.side_effect = AuthenticationError("bad password")
+    await manager.device_coordinators["chg-mock-1"].async_refresh()
+    await hass.async_block_till_done()
+
+    mock_zaptec.poll.reset_mock()
+    async_fire_time_changed(hass, dt_util.utcnow() + next_poll)
+    await hass.async_block_till_done()
+    assert CHARGER_POLL not in mock_zaptec.poll.await_args_list
+
+    mock_zaptec.poll.side_effect = None
+    (flow,) = mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH})
+    with (
+        patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec),
+        patch("custom_components.zaptec.config_flow.Zaptec", return_value=mock_zaptec),
+    ):
+        await hass.config_entries.flow.async_configure(flow["flow_id"], {CONF_PASSWORD: "new"})
+        await hass.async_block_till_done()
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+
+    mock_zaptec.poll.reset_mock()
+    async_fire_time_changed(hass, dt_util.utcnow() + next_poll)
+    await hass.async_block_till_done()
+    assert CHARGER_POLL in mock_zaptec.poll.await_args_list
+
+
+async def test_new_password_reloads_the_entry_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_zaptec: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The reload comes from the config flow only."""
+    await setup_integration(hass, mock_config_entry, mock_zaptec)
+    mock_zaptec.build.reset_mock()
+
+    flow = await mock_config_entry.start_reauth_flow(hass)
+    with (
+        patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec),
+        patch("custom_components.zaptec.config_flow.Zaptec", return_value=mock_zaptec),
+    ):
+        await hass.config_entries.flow.async_configure(flow["flow_id"], {CONF_PASSWORD: "new"})
+        await hass.async_block_till_done()
+
+    assert mock_config_entry.data[CONF_PASSWORD] == "new"
+    mock_zaptec.build.assert_awaited_once()
+    assert "has an update listener" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "password",
+    [
+        pytest.param("new", id="new password"),
+        # A rejected login stops the polling, so it must restart without changes too
+        pytest.param("pass", id="same password"),
+    ],
+)
+async def test_reconfigure_reloads_the_entry_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_zaptec: MagicMock,
+    password: str,
+) -> None:
+    """Reconfiguring restarts the polling, also when nothing changed."""
+    await setup_integration(hass, mock_config_entry, mock_zaptec)
+    mock_zaptec.build.reset_mock()
+
+    flow = await mock_config_entry.start_reconfigure_flow(hass)
+    with (
+        patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec),
+        patch("custom_components.zaptec.config_flow.Zaptec", return_value=mock_zaptec),
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            flow["flow_id"], {**mock_config_entry.data, CONF_PASSWORD: password}
+        )
+        await hass.async_block_till_done()
+
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry.data[CONF_PASSWORD] == password
+    mock_zaptec.build.assert_awaited_once()
+
+
+async def test_rejected_login_during_the_first_poll_starts_reauth(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
+) -> None:
+    """Setup asks for a new password instead of retrying with the rejected one."""
+    mock_zaptec.poll.side_effect = AuthenticationError("bad password")
+    mock_config_entry.add_to_hass(hass)
+
+    with patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec):
+        assert not await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert mock_config_entry.state is ConfigEntryState.SETUP_ERROR
+    assert len(list(mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH}))) == 1
+
+
+@pytest.mark.usefixtures("recorder_mock")
+async def test_rejected_login_during_a_statistics_import_starts_reauth(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
+) -> None:
+    """The statistics import also asks for a new password."""
+    charger = mock_zaptec.chargers[0]
+    charger.get_archived_sessions.side_effect = AuthenticationError("bad password")
+
+    await setup_integration(hass, mock_config_entry, mock_zaptec)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert len(list(mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH}))) == 1
+
+
+async def test_lost_connection_is_logged_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_zaptec: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An outage gives one error when it starts and one message when it ends."""
+    manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
+    coordinator = manager.device_coordinators["chg-mock-1"]
+    caplog.clear()
+
+    mock_zaptec.poll.side_effect = RequestConnectionError("down")
+    await coordinator.async_refresh()
+    await coordinator.async_refresh()
+    mock_zaptec.poll.side_effect = None
+    await coordinator.async_refresh()
+
+    logged = [
+        (r.levelno, r.getMessage())
+        for r in caplog.records
+        if r.name == "custom_components.zaptec.coordinator" and r.levelno >= logging.INFO
+    ]
+    assert logged == [
+        (logging.ERROR, f"Error fetching {coordinator.name} data: down"),
+        (logging.INFO, f"Fetching {coordinator.name} data recovered"),
+    ]
 
 
 async def test_device_coordinator_switches_interval_when_charging(
