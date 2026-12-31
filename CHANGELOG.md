@@ -2,23 +2,39 @@
 
 ## Next version
 
+* Added Marketplace `categories` (`energy.ev_charging`) and `connectivity` (`cloud`) metadata to `manifest.json` (#488)
+* Report exhausted API retries as a connection error, not invalid credentials,
+  when selecting chargers during configuration (#465)
+* Temporary Zaptec API and retry errors during initial setup now trigger automatic retries (#465)
 * Migration of the API facing parts of the integrating to a self contained
   package https://github.com/ha-zaptec-community/pyzaptec (#467)
 * CI, devcontainer and project setup fixes (#470)
 * Replaces via_device with via_device_id to avoid deprecation warning (#447)
-* **Breaking:** Minimum supported Home Assistant version is now 2026.8 (#447)
+* **Breaking:** Minimum supported Home Assistant version is now 2026.10 (#447, #485)
 * Added hourly energy statistics per charger for the Energy Dashboard, based on
   completed charge sessions (#416)
 * Enforced a 6 A minimum for the charger minimum-current setting and improved setting-error messages (#429)
+* Devices of chargers that are no longer selected are now removed (#424)
 * Fixed charging commands failing when `FinalStopActive` is missing (#467; ha-zaptec-community/pyzaptec#6)
+* A repair issue is shown when the Zaptec account lacks the Owner or Service role
+  for an installation or its chargers (#426; ha-zaptec-community/pyzaptec#11)
 * Expanded the supported Pydantic range and updated its minimum version (#451, #470)
+* Fixed the Zaptec actions only reaching the chargers of the first account when
+  several accounts are set up (#419)
+* Added missing texts for reauthentication and other config flow messages (#493)
+* **Breaking:** Removed the deprecated actions `stop_charging`, `resume_charging`,
+  `authorize_charging`, `deauthorize_charging`, `restart_charger` and
+  `upgrade_firmware`. In automations, use `button.press` on the matching button
+  instead (#419)
 * Error messages show why Zaptec rejected a change or command, such as Zaptec Sense
   managing the installation (#427; ha-zaptec-community/pyzaptec#10)
+* The password is no longer written to the debug log during reauthentication (#492)
 * Fixed broken Zaptec help links in the README (#463)
 * Improved Home Assistant dependency compatibility checks and rate-limit handling (#469)
 * Added retries for temporary service-unavailable errors in dependency checks (#471)
 * Expanded development setup documentation and updated contributor guidance (#474)
 * CI tests with the `main` version of pyzaptec, except for releases (#476)
+* Fixed mypy errors in the config flow, actions and diagnostics (#486)
 * Releases are validated and drafted by the "Draft release" workflow (#477)
 * A weekly run validates against the latest pyzaptec `main` and Home Assistant (#477)
 * Move the tests to Home Assistant's test harness. They no longer need a Zaptec

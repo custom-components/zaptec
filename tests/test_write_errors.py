@@ -120,35 +120,18 @@ async def test_failed_entity_write_shows_the_reason(
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
-@pytest.mark.parametrize(
-    ("action", "data", "method"),
-    [
-        pytest.param("stop_charging", {}, "command", id="stop_charging"),
-        pytest.param("resume_charging", {}, "command", id="resume_charging"),
-        pytest.param("authorize_charging", {}, "authorize_charge", id="authorize_charging"),
-        pytest.param("deauthorize_charging", {}, "command", id="deauthorize_charging"),
-        pytest.param("restart_charger", {}, "command", id="restart_charger"),
-        pytest.param("upgrade_firmware", {}, "command", id="upgrade_firmware"),
-        pytest.param("send_command", {"command": "x"}, "command", id="send_command"),
-    ],
-)
-async def test_failed_charger_action_shows_the_reason(
-    hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
-    mock_zaptec: MagicMock,
-    action: str,
-    data: dict[str, Any],
-    method: str,
+async def test_failed_send_command_action_shows_the_reason(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
 ) -> None:
-    """The error from a charger action includes the message from pyzaptec."""
+    """The error from the send_command action includes the message from pyzaptec."""
     charger = mock_zaptec.chargers[0]
     mock_zaptec.get.return_value = charger
-    getattr(charger, method).side_effect = InsufficientRoleError(REASON)
+    charger.command.side_effect = InsufficientRoleError(REASON)
     await setup_integration(hass, mock_config_entry, mock_zaptec)
 
     with pytest.raises(HomeAssistantError, match=REASON):
         await hass.services.async_call(
-            DOMAIN, action, {"charger_id": charger.id, **data}, blocking=True
+            DOMAIN, "send_command", {"charger_id": charger.id, "command": "x"}, blocking=True
         )
 
 

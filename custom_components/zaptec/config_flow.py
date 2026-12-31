@@ -10,6 +10,7 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
+import probatio as vol
 from pyzaptec import (
     AuthenticationError,
     Charger,
@@ -19,7 +20,6 @@ from pyzaptec import (
     RequestTimeoutError,
     Zaptec,
 )
-import voluptuous as vol
 
 from .const import CONF_CHARGERS, CONF_MANUAL_SELECT, CONF_PREFIX, DOMAIN
 
@@ -36,12 +36,15 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
         self.zaptec: Zaptec | None = None
         self.user_input: dict[str, Any] = {}
         self.chargers: tuple[dict[str, str], dict[str, str]] | None = None
+        self.is_zaptec_built: bool = False
+        """Flag indicating if the Zaptec hierarchy has been built."""
 
     async def _validate_account(self, user_input: dict[str, Any]) -> dict[str, str]:
         """Validate the Zaptec account credentials and return any errors."""
         errors: dict[str, str] = {}
 
         try:
+            self.is_zaptec_built = False
             self.zaptec = Zaptec(
                 username=user_input[CONF_USERNAME],
                 password=user_input[CONF_PASSWORD],
@@ -68,21 +71,22 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
             return self.chargers
 
         # This sets up a new account if it doesn't exist
-        if not self.zaptec:
+        if self.zaptec is None:
             errors = await self._validate_account(self.user_input)
 
         try:
-            if not errors:
+            if self.zaptec is not None and not errors:
                 # Build the hierarchy, but don't fetch any detailed data yet
-                if not self.zaptec.is_built:
+                if not self.is_zaptec_built:
                     await self.zaptec.build()
+                    self.is_zaptec_built = True
 
                 # Get all chargers
                 chargers = list(self.zaptec.chargers)
 
-        except RequestConnectionError, RequestTimeoutError, RequestDataError:
+        except RequestConnectionError, RequestTimeoutError, RequestDataError, RequestRetryError:
             errors["base"] = "cannot_connect"
-        except AuthenticationError, RequestRetryError:
+        except AuthenticationError:
             errors["base"] = "invalid_auth"
         except Exception:
             _LOGGER.exception("Unexpected exception")
@@ -97,6 +101,9 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
                 text += f" of {charger.installation.name} installation"
             return text
 
+        if errors:
+            self.is_zaptec_built = False
+
         result = {charger.id: charger_text(charger) for charger in chargers}, errors
         self.chargers = result
         return result
@@ -106,7 +113,7 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
         suggested_values: dict[str, Any] = {}
         if self.source == SOURCE_RECONFIGURE:
             reconfigure_entry = self._get_reconfigure_entry()
-            suggested_values = reconfigure_entry.data
+            suggested_values = dict(reconfigure_entry.data)
         return suggested_values
 
     def finalize_user_input(self, user_input: dict[str, Any]) -> ConfigFlowResult:
@@ -233,8 +240,6 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
         """Confirm reauth dialog."""
         errors: dict[str, str] = {}
         reauth_entry = self._get_reauth_entry()
-
-        _LOGGER.debug("async_step_reauth_confirm called with user_input: %s", user_input)
 
         if user_input is not None:
             entries = {

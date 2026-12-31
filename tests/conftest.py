@@ -14,50 +14,62 @@ from custom_components.zaptec.const import DOMAIN
 from custom_components.zaptec.manager import ZaptecManager
 
 
+def reseed(obj: MagicMock, data: dict[str, Any]) -> None:
+    """Replace the data behind a double built by `make_charger`/`make_installation`."""
+    obj.get.side_effect = data.get
+
+
+INSTALLATION_DATA = {"Id": "inst-mock-1", "Name": "Mock Home"}
+
+CHARGER_DATA = {
+    "Id": "chg-mock-1",
+    "Name": "Mock Charger",
+    "DeviceId": "ZAP000001",
+    "OperatingMode": "Connected_Requesting",
+    "ChargerOperationMode": "Connected_Requesting",
+}
+
+
 def make_charger(
     data: dict[str, Any], *, installation: MagicMock | None = None, charging: bool = False
 ) -> MagicMock:
     """Build a spec'd Charger double backed by `data`."""
     charger = MagicMock(spec=Charger)
-    charger.id = data["Id"]
-    charger.name = data.get("Name", "Mock Charger")
-    charger.model = "Zaptec Charger"
-    charger.qual_id = f"Charger[{data['Id'][-6:]}]"
     charger.get.side_effect = data.get
+    charger.id = charger.get("Id")
+    charger.name = charger.get("Name", "Mock Charger")
+    charger.model = "Zaptec Charger"
+    charger.qual_id = f"Charger[{charger.id[-6:]}]"
     charger.is_charging.return_value = charging
     charger.installation = installation
+    charger.command = AsyncMock()
+    charger.authorize_charge = AsyncMock()
     return charger
 
 
 def make_installation(data: dict[str, Any], *, chargers: Iterable[MagicMock] = ()) -> MagicMock:
     """Build a spec'd Installation double backed by `data`."""
     install = MagicMock(spec=Installation)
-    install.id = data["Id"]
-    install.name = data.get("Name", "Mock Installation")
-    install.model = "Zaptec Installation"
-    install.qual_id = f"Installation[{data['Id'][-6:]}]"
     install.get.side_effect = data.get
+    install.id = install.get("Id")
+    install.name = install.get("Name", "Mock Installation")
+    install.model = "Zaptec Installation"
+    install.qual_id = f"Installation[{install.id[-6:]}]"
     install.chargers = list(chargers)
     install.stream_main = AsyncMock(return_value=None)
     install.stream_close = AsyncMock(return_value=None)
+    install.set_limit_current = AsyncMock()
+    # Installation is a Mapping, so `spec` alone gives the double a __len__ of 0 and
+    # makes it falsy, unlike any real populated installation.
+    install.__len__.return_value = len(data)
     return install
 
 
 @pytest.fixture
 def mock_zaptec() -> MagicMock:
     """A spec'd Zaptec client seeded with one installation and one charger."""
-    installation = make_installation({"Id": "inst-mock-1", "Name": "Mock Home"})
-    charger = make_charger(
-        {
-            "Id": "chg-mock-1",
-            "Name": "Mock Charger",
-            "DeviceId": "ZAP000001",
-            "OperatingMode": "Connected_Requesting",
-            "ChargerOperationMode": "Connected_Requesting",
-        },
-        installation=installation,
-        charging=False,
-    )
+    installation = make_installation(INSTALLATION_DATA)
+    charger = make_charger(CHARGER_DATA, installation=installation, charging=False)
     installation.chargers = [charger]
 
     objects = {installation.id: installation, charger.id: charger}
@@ -67,6 +79,7 @@ def mock_zaptec() -> MagicMock:
     zaptec.__iter__.side_effect = lambda: iter(objects)
     zaptec.__contains__.side_effect = objects.__contains__
     zaptec.__len__.side_effect = lambda: len(objects)
+    zaptec.get.side_effect = objects.get
     zaptec.objects.return_value = list(objects.values())
     zaptec.installations = [installation]
     zaptec.chargers = [charger]

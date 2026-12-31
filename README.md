@@ -39,12 +39,17 @@ Confirmed to work with Zaptec products
 
 # Requirements
 
-* Home Assistant 2026.8 or newer.
+* Home Assistant 2026.10 or newer.
 * A user with access to [Zaptec Portal](https://portal.zaptec.com/).
 * If you want to use the controls at the [Installation](#zaptec-device-concept) level:
   * A Zaptec Portal user with _Owner_ or _Service_ privileges.
   * Disable [Zaptec Sense](https://help.zaptec.com/smart-charging/how-to-manage-zaptec-sense-in-the-zaptec-portal) (aka APM/Automatic Power Management).
   * Disable [stand-alone mode](https://help.zaptec.com/product-information/stand-alone-mode-for-zaptec-charging-stations-how-it-works-and-when-to-use-it).
+
+> [!NOTE]
+> Changing settings and sending commands requires the _Owner_ or _Service_ role on
+> the installation and its chargers. If the account lacks it, a notice appears under
+> *Settings → Repairs*. Grant the role and reload the integration, or select "Ignore".
 
 # Known issues
 
@@ -68,6 +73,8 @@ Confirmed to work with Zaptec products
   This feed requires Home Assistant's [Recorder](https://www.home-assistant.io/integrations/recorder/)
   integration (enabled by default). If you have disabled the recorder, the `<charger name> Energy` entry
   simply isn't created - the rest of the integration continues to work as normal.
+* With only the _User_ role, Zaptec blocks most charger data and live updates. Online
+  status and operating mode still work.
 
 ## Features missing from the API
 
@@ -109,6 +116,9 @@ Next the **Zaptec setup** dialog is presented. Fill in the form:
   should be included in HA. This is useful for large installations that have
   many chargers. When selected a new dialog asking for which chargers to add
   will be presented.
+
+If setup reports that it cannot connect, the Zaptec service may be temporarily
+unavailable. Try again later.
 
 ## Manual installation
 
@@ -161,14 +171,12 @@ EV will by default start charging.
 To stop the charging from HA, this can be done in several ways:
 
 - Pressing the _"Stop charging"_ button, or
-- Turn off the _"Charging"_ switch, or
-- Send `zaptec.stop_charging` service call (deprecated)
+- Turn off the _"Charging"_ switch
 
 Similarly, starting the charging again can be done by:
 
 - Press the _"Resume charging"_ button, or
-- Turn on the _"Charging"_ switch, or
-- Send `zaptec.resume_charging` service call (deprecated)
+- Turn on the _"Charging"_ switch
 
 > [!TIP]
 > Zaptec will unlock the cable when charging is paused unless it is permanently

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Container
+from http import HTTPStatus
 import logging
 
 from homeassistant.components.recorder import DOMAIN as RECORDER_DOMAIN
@@ -11,6 +13,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers.typing import ConfigType
 from pyzaptec import (
     RETRYABLE_HTTP_STATUSES,
     AuthenticationError,
@@ -18,6 +22,7 @@ from pyzaptec import (
     Installation,
     RequestConnectionError,
     RequestError,
+    RequestRetryError,
     RequestTimeoutError,
     Zaptec,
     ZaptecApiError,
@@ -35,31 +40,36 @@ from .const import (
     ZAPTEC_POLL_INTERVAL_IDLE,
     ZAPTEC_POLL_INTERVAL_INFO,
 )
-from .coordinator import ZaptecUpdateCoordinator, ZaptecUpdateOptions
+from .coordinator import ZaptecUpdateCoordinator, ZaptecUpdateOptions, async_delete_role_issues
 from .manager import ZaptecConfigEntry, ZaptecManager
-from .services import async_setup_services, async_unload_services
+from .services import async_setup_services
 from .statistics import ZaptecStatisticsCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 def _config_entry_error(
     err: ZaptecApiError,
 ) -> ConfigEntryAuthFailed | ConfigEntryNotReady | ConfigEntryError:
-    """Map a Zaptec API error from setup login to a HA config-entry error.
+    """Map a Zaptec API error from setup to a HA config-entry error.
 
-    Authentication failures are non-recoverable (trigger re-auth). Connection
-    and timeout errors, and transient server statuses (see
-    RETRYABLE_HTTP_STATUSES), are recoverable, so we raise ConfigEntryNotReady
-    to let Home Assistant retry setup automatically instead of failing
-    permanently (issue #392). All other API errors remain permanent
+    Authentication failures are non-recoverable (trigger re-auth). Connection,
+    timeout, exhausted GET retry errors, HTTP 500, and transient server
+    statuses (see RETRYABLE_HTTP_STATUSES) are recoverable, so we raise
+    ConfigEntryNotReady to let Home Assistant retry setup automatically instead
+    of failing permanently (issue #392). All other API errors remain permanent
     ConfigEntryError failures.
     """
     if isinstance(err, AuthenticationError):
         return ConfigEntryAuthFailed(str(err))
-    if isinstance(err, (RequestTimeoutError, RequestConnectionError)):
+    if isinstance(err, (RequestTimeoutError, RequestConnectionError, RequestRetryError)):
         return ConfigEntryNotReady(str(err))
-    if isinstance(err, RequestError) and err.error_code in RETRYABLE_HTTP_STATUSES:
+    if isinstance(err, RequestError) and (
+        err.error_code in RETRYABLE_HTTP_STATUSES
+        or err.error_code == HTTPStatus.INTERNAL_SERVER_ERROR
+    ):
         return ConfigEntryNotReady(str(err))
     return ConfigEntryError(str(err))
 
@@ -72,6 +82,12 @@ PLATFORMS = [
     Platform.SWITCH,
     Platform.UPDATE,
 ]
+
+
+async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
+    """Register the services, shared by all config entries."""
+    await async_setup_services(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -113,10 +129,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise _config_entry_error(err) from err
 
     # Get the structure of devices from Zaptec and determine the zaptec objects to track
-    tracked_devices = await ZaptecManager.first_time_setup(
-        zaptec=zaptec,
-        configured_chargers=configured_chargers,
-    )
+    try:
+        tracked_devices, all_selected_present = await ZaptecManager.first_time_setup(
+            zaptec=zaptec,
+            configured_chargers=configured_chargers,
+        )
+    except ZaptecApiError as err:
+        _LOGGER.error("Zaptec setup failed: %s", err)
+        raise _config_entry_error(err) from err
     if not tracked_devices:
         msg = "No Zaptec installations or chargers found for this account or selection"
         raise ConfigEntryError(
@@ -230,9 +250,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # in various HA functions.
     entry.runtime_data = manager
 
-    # Setup services
-    await async_setup_services(hass, manager)
-
     # Setup all platforms
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
@@ -241,9 +258,56 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     manager.create_streams()
 
     # Make a set of the circuit ids from zaptec to check for deprecated Circuit-devices
-    circuit_ids = {cid for c in manager.zaptec.chargers if (cid := c.get("CircuitId"))}
+    circuit_ids = {str(cid) for c in manager.zaptec.chargers if (cid := c.get("CircuitId"))}
 
-    # Clean up unused device entries with no entities
+    # Removal needs both: track-all mode has no deselection to detect, and a partial
+    # API response is indistinguishable from one.
+    manual_select = configured_chargers is not None
+    check_untracked = manual_select and all_selected_present
+
+    if manual_select and not all_selected_present:
+        _LOGGER.warning(
+            "One or more selected chargers were not returned by the Zaptec API "
+            "this session; skipping removal of untracked devices to avoid deleting "
+            "a still-selected charger due to a transient/partial response"
+        )
+
+    # Zaptec can return a charger without its installation, which is then untracked
+    installation_ids = {
+        str(iid)
+        for c in manager.zaptec.chargers
+        if c.id in manager.tracked_devices and (iid := c.get("InstallationId"))
+    }
+
+    keep = manager.tracked_devices | installation_ids
+
+    _cleanup_devices(hass, entry, keep, circuit_ids, check_untracked=check_untracked)
+    if all_selected_present:
+        async_delete_role_issues(hass, entry.entry_id, keep=keep)
+
+    # Import the energy statistics in the background, as this can be slow
+    for stats_co in manager.statistics_coordinators.values():
+        # Dummy listener to ensure the coordinator runs
+        entry.async_on_unload(stats_co.async_add_listener(lambda: None))
+        entry.async_create_background_task(hass, stats_co.async_refresh(), stats_co.name)
+
+    return True
+
+
+def _cleanup_devices(
+    hass: HomeAssistant,
+    entry: ZaptecConfigEntry,
+    tracked_devices: Container[str],
+    circuit_ids: Container[str],
+    check_untracked: bool,
+) -> None:
+    """Remove device entries that no longer belong to this config entry.
+
+    Handles devices with no entities, deprecated Circuit-devices, and - only when
+    `check_untracked` - devices whose zaptec id is no longer tracked. Passing
+    `check_untracked` while `tracked_devices` may be incomplete would permanently
+    delete a still-selected charger's device.
+    """
     device_registry = dr.async_get(hass)
     entity_registry = er.async_get(hass)
 
@@ -257,26 +321,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if not dev_entities:
             device_registry.async_remove_device(dev.id)
             continue
-        # identifiers is a set with a (single) tuple ('zaptec', '<zaptec_id>')
-        for _, zap_dev_id in dev.identifiers:
+        for domain, zap_dev_id in dev.identifiers:
+            # A foreign id is never in tracked_devices, so without this the
+            # untracked check would delete the device.
+            if domain != DOMAIN:
+                continue
             if zap_dev_id in circuit_ids:
                 _LOGGER.warning(
                     "Detected deprecated Circuit device %s, "
                     "removing device and associated entities",
                     zap_dev_id,
                 )
-                for ent in dev_entities:
-                    _LOGGER.debug("Deleting entity %s", ent.entity_id)
-                    entity_registry.async_remove(ent.entity_id)
-                device_registry.async_remove_device(dev.id)
+            elif check_untracked and zap_dev_id not in tracked_devices:
+                _LOGGER.warning(
+                    "Detected stale device %s no longer selected, "
+                    "removing device and associated entities",
+                    zap_dev_id,
+                )
+            else:
+                continue
 
-    # Import the energy statistics in the background, as this can be slow
-    for stats_co in manager.statistics_coordinators.values():
-        # Dummy listener to ensure the coordinator runs
-        entry.async_on_unload(stats_co.async_add_listener(lambda: None))
-        entry.async_create_background_task(hass, stats_co.async_refresh(), stats_co.name)
-
-    return True
+            # HA also removes our entities, and unlinks those of other integrations
+            device_registry.async_remove_device(dev.id)
+            # Removing twice would raise KeyError, so stop at the first matching id.
+            break
 
 
 def remove_deprecated_entities(hass: HomeAssistant, entry: ZaptecConfigEntry) -> None:
@@ -313,9 +381,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: ZaptecConfigEntry) -> b
 
     manager = entry.runtime_data
     await manager.cancel_streams()
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-    await async_unload_services(hass)
-    return unload_ok
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ZaptecConfigEntry) -> None:
+    """Clean up after the config entry is removed."""
+    async_delete_role_issues(hass, entry.entry_id)
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
