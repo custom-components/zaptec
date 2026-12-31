@@ -41,7 +41,7 @@
   login (#414)
 * **Breaking:** Removed the state attributes from the `<name> Charger` and
   `<name> Installation` diagnostics sensors (#388)
-* Added tests for importing the energy statistics (#XXX)
+* Added tests for importing the energy statistics (#496)
 * The charger's serial number is now shown on its device page (#388)
 
 ## 0.8.8
