@@ -53,9 +53,6 @@ Confirmed to work with Zaptec products
 
 # Known issues
 
-* Sending a _"deauthorize_and_stop"_ command will give an error. This is due to
-  Zaptec sending back error code `500` (internal server error). However, the
-  command seems to execute the task, despite the error.
 * Setting custom poll intervals, like described
   [here](https://www.home-assistant.io/common-tasks/general/#defining-a-custom-polling-interval),
   will have unexpected effects. If the automatic polling is turned off, not all

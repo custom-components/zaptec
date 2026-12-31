@@ -30,6 +30,8 @@
   managing the installation (#427; ha-zaptec-community/pyzaptec#10)
 * The password is no longer written to the debug log during reauthentication (#492)
 * Fixed broken Zaptec help links in the README (#463)
+* Removed the known issue about "deauthorize_and_stop" giving an error, which Zaptec has
+  fixed (#487)
 * Improved Home Assistant dependency compatibility checks and rate-limit handling (#469)
 * Added retries for temporary service-unavailable errors in dependency checks (#471)
 * Expanded development setup documentation and updated contributor guidance (#474)
