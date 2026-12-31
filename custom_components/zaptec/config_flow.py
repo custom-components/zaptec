@@ -241,8 +241,6 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         reauth_entry = self._get_reauth_entry()
 
-        _LOGGER.debug("async_step_reauth_confirm called with user_input: %s", user_input)
-
         if user_input is not None:
             entries = {
                 **reauth_entry.data,
