@@ -106,13 +106,18 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
 
     @callback
     def _get_zaptec_value(
-        self, *, default: Any | Missing = MISSING, key: str = "", lower_case_str: bool = False
+        self,
+        *,
+        default: Any | Missing = MISSING,
+        api_field: str = "",
     ) -> Any:
-        """Retrieve a value from the Zaptec object.
+        """Retrieve a value from the api field from the Zaptec object.
 
         Helper to retrieve the value from the Zaptec object. This is to
         be called from _handle_coordinator_update() in the inheriting class.
-        It will fetch the attr given by the entity description key.
+        It will fetch the value corresponding to the given api_field from the
+        Zaptec object. If omitted it will use the api_field from the entity
+        description.
 
         Raises:
             KeyUnavailableError: If key doesn't exist or obj doesn't have
@@ -120,27 +125,26 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
 
         """
         obj = self.zaptec_obj
-        key = key or self.api_field
-        for k in key.split("."):
+        api_field = api_field or self.api_field
+        for k in api_field.split("."):
             try:
                 obj = obj.get(k, default)  # type: ignore[arg-type, assignment]
             except AttributeError:
                 # This means that obj doesn't have `.get()`, which indicates that obj isn't a
                 # a Mapping-like object.
-                suffix = f". Failed getting {k!r}" if k != key else ""
+                suffix = f". Failed getting {k!r}" if k != api_field else ""
                 raise KeyUnavailableError(
-                    key, f"Failed to retrieve {key!r} from {self.zaptec_obj.qual_id}{suffix}"
+                    api_field,
+                    f"Failed to retrieve {api_field!r} from {self.zaptec_obj.qual_id}{suffix}",
                 ) from None
             if obj is MISSING:
-                suffix = f". Key {k!r} doesn't exitst" if k != key else ""
+                suffix = f". Key {k!r} doesn't exitst" if k != api_field else ""
                 raise KeyUnavailableError(
-                    key, f"Failed to retrieve {key!r} from {self.zaptec_obj.qual_id}{suffix}"
+                    api_field,
+                    f"Failed to retrieve {api_field!r} from {self.zaptec_obj.qual_id}{suffix}",
                 )
             if obj is default:
                 return obj
-        if isinstance(obj, str) and lower_case_str:
-            # If the value is a string, convert it to lower case if requested
-            obj = obj.lower()
         return obj
 
     @property

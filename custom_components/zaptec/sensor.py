@@ -24,6 +24,13 @@ from .manager import ZaptecConfigEntry
 _LOGGER = logging.getLogger(__name__)
 
 
+def _lower_if_str[T](value: T) -> T:
+    """Convert a string to lower case if it is a string."""
+    if isinstance(value, str):
+        return value.lower()  # type: ignore[return-value]
+    return value
+
+
 class ZaptecSensor(ZaptecBaseEntity, SensorEntity):  # type: ignore[misc]
     """Base class for Zaptec sensors."""
 
@@ -66,7 +73,7 @@ class ZaptecSensorTranslate(ZaptecSensor):
         """Update the entity from Zaptec data."""
         # Called from ZaptecBaseEntity._handle_coordinator_update()
         # Convert any strings to lower case because they will be used for translations
-        self._attr_native_value = self._get_zaptec_value(lower_case_str=True)
+        self._attr_native_value = _lower_if_str(self._get_zaptec_value())
         self._attr_available = True
 
 
@@ -88,7 +95,8 @@ class ZaptecChargeSensor(ZaptecSensorTranslate):
     def _update_from_zaptec(self) -> None:
         """Update the entity from Zaptec data."""
         # Called from ZaptecBaseEntity._handle_coordinator_update()
-        self._attr_native_value: str = self._get_zaptec_value(lower_case_str=True)
+        # Convert any strings to lower case because they will be used for translations
+        self._attr_native_value: str = _lower_if_str(self._get_zaptec_value())
         self._attr_icon = self.CHARGE_MODE_ICON_MAP.get(
             self._attr_native_value, self.CHARGE_MODE_ICON_MAP["unknown"]
         )
@@ -113,8 +121,8 @@ class ZaptecEnengySensor(ZaptecSensor):
 
         # Get the two OCMF data structures from Zaptec. The first one must exists,
         # the second one is optional.
-        meter_value = self._get_zaptec_value(key="SignedMeterValue")
-        session = self._get_zaptec_value(key="CompletedSession", default={})
+        meter_value = self._get_zaptec_value(api_field="SignedMeterValue")
+        session = self._get_zaptec_value(api_field="CompletedSession", default={})
 
         # Get the latest energy reading from both and use the largest value
         reading = get_ocmf_max_reader_value(meter_value)

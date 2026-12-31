@@ -35,8 +35,8 @@ class ZaptecUpdate(ZaptecBaseEntity[Charger], UpdateEntity):  # type: ignore[mis
     def _update_from_zaptec(self) -> None:
         """Update the entity from Zaptec data."""
         # Called from ZaptecBaseEntity._handle_coordinator_update()
-        self._attr_installed_version = self._get_zaptec_value(key="FirmwareCurrentVersion")
-        self._attr_latest_version = self._get_zaptec_value(key="FirmwareAvailableVersion")
+        self._attr_installed_version = self._get_zaptec_value(api_field="FirmwareCurrentVersion")
+        self._attr_latest_version = self._get_zaptec_value(api_field="FirmwareAvailableVersion")
         self._attr_available = True
 
     async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:

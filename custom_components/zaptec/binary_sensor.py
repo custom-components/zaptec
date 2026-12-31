@@ -53,7 +53,7 @@ class ZaptecAuthorizedBinarySensor(ZaptecBinarySensor):
     def _update_from_zaptec(self) -> None:
         """Update the entity from Zaptec data."""
         # Called from ZaptecBaseEntity._handle_coordinator_update()
-        if self._get_zaptec_value(key="AuthenticationRequired", default=None) is False:
+        if self._get_zaptec_value(api_field="AuthenticationRequired", default=None) is False:
             # Nothing ever authorizes, so "Not authorized" would mislead.
             self._attr_is_on = None
         else:
