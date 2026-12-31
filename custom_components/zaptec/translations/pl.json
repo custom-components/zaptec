@@ -1,7 +1,8 @@
 {
     "config": {
         "abort": {
-            "already_exists": "Istnieje już jedna instancja Zaptec."
+            "already_configured": "Konto jest już skonfigurowane",
+            "unique_id_mismatch": "Musisz użyć tego samego konta, którego użyto do skonfigurowania integracji."
         },
         "error": {
             "cannot_connect": "Nie mo\u017cna nawi\u0105za\u0107 po\u0142\u0105czenia",
@@ -15,6 +16,12 @@
                 "description": "Wybierz ładowarki, które chcesz dodać do Home Assistant.",
                 "data": {
                     "chargers": "Ładowarki"
+                }
+            },
+            "reauth_confirm": {
+                "title": "Autoryzacja wygasła dla {name}",
+                "data": {
+                    "password": "Hasło"
                 }
             },
             "reconfigure": {

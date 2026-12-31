@@ -1,7 +1,8 @@
 {
     "config": {
         "abort": {
-            "already_exists": "Eine Zaptec-Instanz existiert bereits."
+            "already_configured": "Konto ist bereits konfiguriert",
+            "unique_id_mismatch": "Sie müssen dasselbe Konto verwenden, das für die Konfiguration der Integration verwendet wurde."
         },
         "error": {
             "cannot_connect": "Verbindung fehlgeschlagen",
@@ -15,6 +16,12 @@
                 "description": "Wählen Sie die Ladestationen aus, die Sie zu Home Assistant hinzufügen möchten.",
                 "data": {
                     "chargers": "Ladestationen"
+                }
+            },
+            "reauth_confirm": {
+                "title": "Authentifizierung für {name} abgelaufen",
+                "data": {
+                    "password": "Passwort"
                 }
             },
             "reconfigure": {

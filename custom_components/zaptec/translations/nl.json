@@ -1,7 +1,8 @@
 {
     "config": {
         "abort": {
-            "already_exists": "Een exemplaar van Zaptec bestaat al."
+            "already_configured": "Account is al geconfigureerd",
+            "unique_id_mismatch": "U moet hetzelfde account gebruiken waarmee de integratie is geconfigureerd."
         },
         "error": {
             "cannot_connect": "Kan geen verbinding maken",
@@ -15,6 +16,12 @@
                 "description": "Selecteer de oplader(s) die u aan Home Assistant wilt toevoegen.",
                 "data": {
                     "chargers": "Opladers"
+                }
+            },
+            "reauth_confirm": {
+                "title": "Authenticatie is verlopen voor {name}",
+                "data": {
+                    "password": "Wachtwoord"
                 }
             },
             "reconfigure": {
