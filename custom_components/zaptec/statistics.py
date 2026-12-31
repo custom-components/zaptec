@@ -20,11 +20,18 @@ from homeassistant.components.recorder.statistics import (
 )
 from homeassistant.const import UnitOfEnergy
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.recorder import get_instance
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter
-from pyzaptec import Charger, InsufficientRoleError, RequestError, ZaptecApiError
+from pyzaptec import (
+    AuthenticationError,
+    Charger,
+    InsufficientRoleError,
+    RequestError,
+    ZaptecApiError,
+)
 
 from .const import (
     DOMAIN,
@@ -205,6 +212,8 @@ class ZaptecStatisticsCoordinator(DataUpdateCoordinator[None]):
         last_hour = max(await self._get_stored_sums(1), default=None)
         try:
             sessions, since = await self._get_sessions(last_hour)
+        except AuthenticationError as err:
+            raise ConfigEntryAuthFailed(err) from err
         except ZaptecApiError as err:
             if isinstance(err, InsufficientRoleError) or (
                 isinstance(err, RequestError) and err.error_code == HTTPStatus.FORBIDDEN

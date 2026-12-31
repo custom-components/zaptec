@@ -1,14 +1,16 @@
 """Behavior tests for ZaptecUpdateCoordinator, driven through the real harness."""
 
 from datetime import timedelta
+import logging
 from unittest.mock import AsyncMock, MagicMock, call
 
+from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
-from pyzaptec import ZaptecApiError
+from pyzaptec import AuthenticationError, RequestConnectionError, ZaptecApiError
 
 from custom_components.zaptec.const import (
     DOMAIN,
@@ -54,6 +56,64 @@ async def test_poll_failure_sets_update_failed(
     await head.async_refresh()
 
     assert head.last_update_success is False
+
+
+async def test_rejected_login_during_a_poll_starts_one_reauth(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
+) -> None:
+    """The user is asked once for a new password, however many coordinators fail."""
+    manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
+
+    mock_zaptec.poll.side_effect = AuthenticationError("bad password")
+    for coordinator in manager.all_coordinators:
+        await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    assert len(list(mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH}))) == 1
+
+
+@pytest.mark.usefixtures("recorder_mock")
+async def test_rejected_login_during_a_statistics_import_starts_reauth(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
+) -> None:
+    """The statistics import also asks for a new password."""
+    # The stream task never ends, so waiting for the background import would hang
+    mock_zaptec.installations = []
+    charger = mock_zaptec.chargers[0]
+    charger.get_archived_sessions.side_effect = AuthenticationError("bad password")
+
+    await setup_integration(hass, mock_config_entry, mock_zaptec)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert len(list(mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH}))) == 1
+
+
+async def test_lost_connection_is_logged_once(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_zaptec: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An outage gives one error when it starts and one message when it ends."""
+    manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
+    coordinator = manager.device_coordinators["chg-mock-1"]
+    caplog.clear()
+
+    mock_zaptec.poll.side_effect = RequestConnectionError("down")
+    await coordinator.async_refresh()
+    await coordinator.async_refresh()
+    mock_zaptec.poll.side_effect = None
+    await coordinator.async_refresh()
+
+    logged = [
+        (r.levelno, r.getMessage())
+        for r in caplog.records
+        if r.name == "custom_components.zaptec.coordinator" and r.levelno >= logging.INFO
+    ]
+    assert logged == [
+        (logging.ERROR, f"Error fetching {coordinator.name} data: down"),
+        (logging.INFO, f"Fetching {coordinator.name} data recovered"),
+    ]
 
 
 async def test_device_coordinator_switches_interval_when_charging(

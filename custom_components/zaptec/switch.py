@@ -22,6 +22,8 @@ from .manager import ZaptecConfigEntry, ZaptecEntityDescription
 
 _LOGGER = logging.getLogger(__name__)
 
+PARALLEL_UPDATES = 1
+
 
 class ZaptecSwitch(ZaptecBaseEntity[Charger], SwitchEntity):
     """Base class for Zaptec switches."""

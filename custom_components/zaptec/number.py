@@ -24,6 +24,8 @@ from .manager import ZaptecConfigEntry, ZaptecEntityDescription
 
 _LOGGER = logging.getLogger(__name__)
 
+PARALLEL_UPDATES = 1
+
 
 class ZaptecNumber[ZaptecObjectT: ZaptecBase](ZaptecBaseEntity[ZaptecObjectT], NumberEntity):
     """Base class for Zaptec number entities."""

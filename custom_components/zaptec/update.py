@@ -22,6 +22,8 @@ from .manager import ZaptecConfigEntry, ZaptecEntityDescription
 
 _LOGGER = logging.getLogger(__name__)
 
+PARALLEL_UPDATES = 1
+
 
 class ZaptecUpdate(ZaptecBaseEntity[Charger], UpdateEntity):
     """Base class for Zaptec update entities."""
