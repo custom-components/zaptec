@@ -272,6 +272,21 @@ async def test_reconfigure_updates_the_entry(
     setup_entry.assert_awaited_once()
 
 
+async def test_reconfigure_clears_the_optional_settings(
+    hass: HomeAssistant, entry: MockConfigEntry, setup_entry: AsyncMock
+) -> None:
+    """Optional settings that are cleared in the form are removed from the entry."""
+    result = await entry.start_reconfigure_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert entry.data == CREDENTIALS
+    setup_entry.assert_awaited_once()
+
+
 async def test_reconfigure_rejects_another_account(
     hass: HomeAssistant, entry: MockConfigEntry
 ) -> None:

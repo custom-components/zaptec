@@ -94,10 +94,7 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
         reconfigure_entry = self._get_reconfigure_entry()
         return self.async_update_reload_and_abort(
             reconfigure_entry,
-            data={
-                **reconfigure_entry.data,
-                **user_input,
-            },
+            data=user_input,
             reload_even_if_entry_is_unchanged=False,
         )
 
