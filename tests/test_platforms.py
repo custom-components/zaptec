@@ -8,11 +8,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
+from pyzaptec import RequestConnectionError
 
 from custom_components.zaptec.const import DOMAIN
 from custom_components.zaptec.coordinator import ZaptecUpdateCoordinator
 from custom_components.zaptec.manager import ZaptecManager
-from tests.conftest import setup_integration
+from tests.conftest import reseed, setup_integration
 
 INSTALLATION_ID = "inst-mock-1"
 CHARGER_ID = "chg-mock-1"
@@ -31,11 +32,14 @@ CHARGER_DATA = {
     "Active": True,
     "IsOnline": False,
     "ChargerOperationMode": "Connected_Requesting",
-    "ChargerMinCurrent": 6,
-    "ChargerMaxCurrent": 16,
-    "ChargeCurrentInstallationMaxLimit": 20,
-    "HmiBrightness": 0.5,
+    "ChargerMinCurrent": 6.0,
+    "ChargerMaxCurrent": 16.0,
+    "ChargeCurrentInstallationMaxLimit": 20.0,
+    # pyzaptec keeps this one as a string
+    "HmiBrightness": "0.5",
     "PermanentCableLock": False,
+    "AuthenticationRequired": True,
+    "CompletedSession": {"Energy": 12.5, "AuthenticationCode": "nfc-1234"},
     "FirmwareCurrentVersion": "1.0.0",
     "FirmwareAvailableVersion": "2.0.0",
 }
@@ -45,7 +49,7 @@ CHARGER_DATA = {
 def installation(mock_zaptec: MagicMock) -> MagicMock:
     """The mocked installation, with data for its entities."""
     installation = mock_zaptec.installations[0]
-    installation.get.side_effect = INSTALLATION_DATA.get
+    reseed(installation, INSTALLATION_DATA)
     return installation
 
 
@@ -53,7 +57,7 @@ def installation(mock_zaptec: MagicMock) -> MagicMock:
 def charger(mock_zaptec: MagicMock) -> MagicMock:
     """The mocked charger, with data for its entities."""
     charger = mock_zaptec.chargers[0]
-    charger.get.side_effect = CHARGER_DATA.get
+    reseed(charger, CHARGER_DATA)
     return charger
 
 
@@ -75,7 +79,7 @@ async def _refresh_charger(
     hass: HomeAssistant, manager: ZaptecManager, charger: MagicMock, **changes: Any
 ) -> None:
     """Change the charger's data and let the entities read it."""
-    charger.get.side_effect = (CHARGER_DATA | changes).get
+    reseed(charger, CHARGER_DATA | changes)
     await manager.device_coordinators[charger.id].async_refresh()
     await hass.async_block_till_done()
 
@@ -89,13 +93,16 @@ async def _refresh_charger(
         ("binary_sensor", CHARGER_ID, "on"),
         ("binary_sensor", f"{INSTALLATION_ID}_is_required_authentication", "off"),
         ("binary_sensor", f"{CHARGER_ID}_is_online", "off"),
+        ("binary_sensor", f"{CHARGER_ID}_authentication_required", "on"),
         ("number", f"{INSTALLATION_ID}_available_current", "16"),
         ("number", f"{INSTALLATION_ID}_three_to_one_phase_switch_current", "10"),
-        ("number", f"{CHARGER_ID}_charger_min_current", "6"),
-        ("number", f"{CHARGER_ID}_charger_max_current", "16"),
+        ("number", f"{CHARGER_ID}_charger_min_current", "6.0"),
+        ("number", f"{CHARGER_ID}_charger_max_current", "16.0"),
         ("number", f"{CHARGER_ID}_hmi_brightness", "50.0"),
         ("sensor", f"{INSTALLATION_ID}_max_current", "25"),
         ("sensor", f"{INSTALLATION_ID}_authentication_type", "native"),
+        ("sensor", f"{CHARGER_ID}_completed_session.Energy", "12.5"),
+        ("sensor", f"{CHARGER_ID}_completed_session.AuthenticationCode", "nfc-1234"),
         ("switch", f"{CHARGER_ID}_permanent_cable_lock", "off"),
         ("update", f"{CHARGER_ID}_firmware_update", "on"),
     ],
@@ -243,13 +250,68 @@ async def test_number_maximum_comes_from_zaptec(
         pytest.param(
             "charger",
             "button",
+            "resume_charging",
+            "press",
+            {},
+            "command",
+            ("ResumeCharging",),
+            {},
+            id="resume_charging_button",
+        ),
+        pytest.param(
+            "charger",
+            "button",
+            "stop_charging_final",
+            "press",
+            {},
+            "command",
+            ("StopChargingFinal",),
+            {},
+            id="stop_charging_final_button",
+        ),
+        pytest.param(
+            "charger",
+            "button",
+            "authorize_charge",
+            "press",
+            {},
+            "command",
+            ("AuthorizeCharge",),
+            {},
+            id="authorize_charge_button",
+        ),
+        pytest.param(
+            "charger",
+            "button",
+            "deauthorize_and_stop",
+            "press",
+            {},
+            "command",
+            ("DeauthorizeAndStop",),
+            {},
+            id="deauthorize_and_stop_button",
+        ),
+        pytest.param(
+            "charger",
+            "button",
             "restart_charger",
             "press",
             {},
             "command",
             ("RestartCharger",),
             {},
-            id="restart_charger",
+            id="restart_charger_button",
+        ),
+        pytest.param(
+            "charger",
+            "button",
+            "upgrade_firmware",
+            "press",
+            {},
+            "command",
+            ("UpgradeFirmware",),
+            {},
+            id="upgrade_firmware_button",
         ),
     ],
 )
@@ -286,7 +348,7 @@ async def test_write_calls_zaptec_and_polls(
     [
         ("Connected_Charging", "StopChargingFinal", "on"),
         ("Connected_Charging", "ResumeCharging", "unavailable"),
-        ("Connected_Requesting", "ResumeCharging", "off"),
+        ("Connected_Finished", "ResumeCharging", "off"),
         ("Connected_Requesting", "StopChargingFinal", "unavailable"),
     ],
 )
@@ -301,45 +363,93 @@ async def test_charge_switch_needs_a_valid_command(
 ) -> None:
     """The charge switch is only available when it can be switched the other way."""
     charger.is_command_valid.side_effect = lambda command: command == valid_command
-    charger.get.side_effect = (CHARGER_DATA | {"ChargerOperationMode": mode}).get
+    reseed(charger, CHARGER_DATA | {"ChargerOperationMode": mode})
     await setup_integration(hass, mock_config_entry, mock_zaptec)
 
     entity_id = _entity_id(hass, "switch", f"{CHARGER_ID}_charger_operation_mode")
     assert hass.states.get(entity_id).state == expected
 
 
+@pytest.mark.parametrize(
+    ("valid_command", "available", "unavailable"),
+    [
+        pytest.param("ResumeCharging", "resume_charging", "stop_charging_final", id="paused"),
+        pytest.param(
+            "StopChargingFinal", "stop_charging_final", "resume_charging", id="charging"
+        ),
+    ],
+)
 async def test_button_needs_a_valid_command(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_zaptec: MagicMock,
     charger: MagicMock,
+    valid_command: str,
+    available: str,
+    unavailable: str,
 ) -> None:
     """A button is only available when Zaptec accepts its command."""
-    charger.is_command_valid.side_effect = lambda command: command == "ResumeCharging"
+    charger.is_command_valid.side_effect = lambda command: command == valid_command
     await setup_integration(hass, mock_config_entry, mock_zaptec)
 
-    resume = _entity_id(hass, "button", f"{CHARGER_ID}_resume_charging")
-    stop = _entity_id(hass, "button", f"{CHARGER_ID}_stop_charging_final")
-    assert hass.states.get(resume).state == "unknown"
-    assert hass.states.get(stop).state == "unavailable"
+    entity_id = _entity_id(hass, "button", f"{CHARGER_ID}_{available}")
+    assert hass.states.get(entity_id).state == "unknown"
+    entity_id = _entity_id(hass, "button", f"{CHARGER_ID}_{unavailable}")
+    assert hass.states.get(entity_id).state == "unavailable"
 
 
+@pytest.mark.parametrize(
+    ("platform", "key"),
+    [("button", "resume_charging"), ("switch", "charger_operation_mode")],
+)
+async def test_valid_command_is_unavailable_after_a_failed_poll(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_zaptec: MagicMock,
+    charger: MagicMock,
+    platform: str,
+    key: str,
+) -> None:
+    """A valid command doesn't keep the entity available when Zaptec can't be reached."""
+    charger.is_command_valid.return_value = True
+    manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
+    entity_id = _entity_id(hass, platform, f"{CHARGER_ID}_{key}")
+    assert hass.states.get(entity_id).state != "unavailable"
+
+    mock_zaptec.poll.side_effect = RequestConnectionError("down")
+    await _refresh_charger(hass, manager, charger)
+
+    assert hass.states.get(entity_id).state == "unavailable"
+
+
+@pytest.mark.parametrize(
+    ("mode", "state", "icon"),
+    [
+        ("Disconnected", "disconnected", "mdi:power-plug-off"),
+        ("Connected_Charging", "connected_charging", "mdi:lightning-bolt"),
+        ("Connected_Finished", "connected_finished", "mdi:battery-charging-100"),
+        ("New_Mode", "new_mode", "mdi:help-rhombus-outline"),
+    ],
+)
 async def test_charge_mode_sensor_follows_the_mode(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_zaptec: MagicMock,
     charger: MagicMock,
+    mode: str,
+    state: str,
+    icon: str,
 ) -> None:
     """The charge mode sensor changes its state and icon with the mode."""
     manager = await setup_integration(hass, mock_config_entry, mock_zaptec)
     entity_id = _entity_id(hass, "sensor", f"{CHARGER_ID}_charger_operation_mode")
+    assert hass.states.get(entity_id).state == "connected_requesting"
     assert hass.states.get(entity_id).attributes["icon"] == "mdi:timer-sand"
 
-    await _refresh_charger(hass, manager, charger, ChargerOperationMode="Connected_Charging")
+    await _refresh_charger(hass, manager, charger, ChargerOperationMode=mode)
 
-    state = hass.states.get(entity_id)
-    assert state.state == "connected_charging"
-    assert state.attributes["icon"] == "mdi:lightning-bolt"
+    assert hass.states.get(entity_id).state == state
+    assert hass.states.get(entity_id).attributes["icon"] == icon
 
 
 @pytest.mark.parametrize(
@@ -360,9 +470,10 @@ async def test_energy_sensor_uses_the_highest_reading(
     expected: float,
 ) -> None:
     """The energy meter takes the highest of the meter value and the last session."""
-    charger.get.side_effect = (
-        CHARGER_DATA | {"SignedMeterValue": {"RD": [{"RV": 100}]}, "CompletedSession": session}
-    ).get
+    reseed(
+        charger,
+        CHARGER_DATA | {"SignedMeterValue": {"RD": [{"RV": 100}]}, "CompletedSession": session},
+    )
     await setup_integration(hass, mock_config_entry, mock_zaptec)
 
     entity_id = _entity_id(hass, "sensor", f"{CHARGER_ID}_signed_meter_value_kwh")
@@ -399,7 +510,7 @@ async def test_authorization_entities(
     authorized_by: str,
 ) -> None:
     """The authorization entities interpret the raw token."""
-    charger.get.side_effect = (CHARGER_DATA | data).get
+    reseed(charger, CHARGER_DATA | data)
     await setup_integration(hass, mock_config_entry, mock_zaptec)
 
     unique_id = f"{CHARGER_ID}_charger_current_user_uuid"
