@@ -352,8 +352,6 @@ def charger(
 ) -> MagicMock:
     """The charger from `mock_zaptec`, serving `archive`, with the time set to `NOW`."""
     freezer.move_to(NOW)
-    # The stream task never ends, so waiting for the background import would hang
-    mock_zaptec.installations = []
     charger = mock_zaptec.chargers[0]
     charger.get_archived_sessions.side_effect = _serve(archive)
     return charger
