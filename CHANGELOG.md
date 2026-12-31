@@ -9,6 +9,7 @@
 * Migration of the API facing parts of the integrating to a self contained
   package https://github.com/ha-zaptec-community/pyzaptec (#467)
 * CI, devcontainer and project setup fixes (#470)
+* Added tests for the entity platforms (#XXX)
 * Replaces via_device with via_device_id to avoid deprecation warning (#447)
 * **Breaking:** Minimum supported Home Assistant version is now 2026.10 (#447, #485)
 * Added hourly energy statistics per charger for the Energy Dashboard, based on
