@@ -34,6 +34,7 @@
 * A weekly run validates against the latest pyzaptec `main` and Home Assistant (#477)
 * Move the tests to Home Assistant's test harness. They no longer need a Zaptec
   login (#414)
+* Added tests for the config flow and diagnostics (#490)
 * **Breaking:** Removed the state attributes from the `<name> Charger` and
   `<name> Installation` diagnostics sensors (#388)
 * The charger's serial number is now shown on its device page (#388)
