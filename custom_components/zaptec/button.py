@@ -49,7 +49,7 @@ class ZaptecAuthorizationButton(ZaptecButton):
     def available(self) -> bool:
         """Return True if entity is available."""
         # Stays available if the setting is unknown
-        return super().available and self.zaptec_obj.get("authentication_required") is not False
+        return super().available and self.zaptec_obj.get("AuthenticationRequired") is not False
 
 
 @dataclass(frozen=True, kw_only=True)
