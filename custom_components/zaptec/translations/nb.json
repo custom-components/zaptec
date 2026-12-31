@@ -231,5 +231,15 @@
         "no_devices_found": {
             "message": "Fant ingen Zaptec-installasjoner eller -ladere for kontoen {username}. Bruk Rekonfigurer for å sjekke at dette er riktig Zaptec-konto og at de valgte laderne fortsatt finnes."
         }
+    },
+    "issues": {
+        "insufficient_charger_role": {
+            "title": "Begrenset tilgang til ladere i {installation_name}",
+            "description": "Zaptec-kontoen som brukes av denne integrasjonen har ikke Eier- eller Service-rollen på følgende lader(e) i installasjonen «{installation_name}»: {chargers}. Å endre innstillingene eller sende kommandoer, som omstart, krever Eier- eller Service-rollen.\n\nFor å aktivere disse kontrollene, gi Eier- eller Service-tilgang for disse laderne til denne kontoen i Zaptec Portal. Last deretter inn denne integrasjonen på nytt."
+        },
+        "insufficient_role": {
+            "title": "Begrenset tilgang til {installation_name}",
+            "description": "Zaptec-kontoen som brukes av denne integrasjonen har kun følgende rolle(r) på installasjonen «{installation_name}»: {role}. Å endre tilgjengelig strøm eller 3- til 1-fase bytteterskel krever Eier- eller Service-rollen. Ladere kan også trenge denne rollen.\n\nFor å aktivere disse kontrollene, gi Eier- eller Service-tilgang for denne installasjonen til denne kontoen i Zaptec Portal. Last deretter inn denne integrasjonen på nytt."
+        }
     }
 }

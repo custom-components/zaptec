@@ -40,7 +40,7 @@ from .const import (
     ZAPTEC_POLL_INTERVAL_IDLE,
     ZAPTEC_POLL_INTERVAL_INFO,
 )
-from .coordinator import ZaptecUpdateCoordinator, ZaptecUpdateOptions
+from .coordinator import ZaptecUpdateCoordinator, ZaptecUpdateOptions, async_delete_role_issues
 from .manager import ZaptecConfigEntry, ZaptecManager
 from .services import async_setup_services
 from .statistics import ZaptecStatisticsCoordinator
@@ -279,13 +279,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if c.id in manager.tracked_devices and (iid := c.get("InstallationId"))
     }
 
-    _cleanup_devices(
-        hass,
-        entry,
-        manager.tracked_devices | installation_ids,
-        circuit_ids,
-        check_untracked=check_untracked,
-    )
+    keep = manager.tracked_devices | installation_ids
+
+    _cleanup_devices(hass, entry, keep, circuit_ids, check_untracked=check_untracked)
+    if all_selected_present:
+        async_delete_role_issues(hass, entry.entry_id, keep=keep)
 
     # Import the energy statistics in the background, as this can be slow
     for stats_co in manager.statistics_coordinators.values():
@@ -384,6 +382,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ZaptecConfigEntry) -> b
     manager = entry.runtime_data
     await manager.cancel_streams()
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ZaptecConfigEntry) -> None:
+    """Clean up after the config entry is removed."""
+    async_delete_role_issues(hass, entry.entry_id)
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

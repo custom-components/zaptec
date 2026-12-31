@@ -8,7 +8,11 @@ from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pyzaptec import (
@@ -23,7 +27,13 @@ from pyzaptec import (
 from custom_components.zaptec import _cleanup_devices, _config_entry_error
 from custom_components.zaptec.const import CONF_CHARGERS, CONF_MANUAL_SELECT, DOMAIN
 from custom_components.zaptec.manager import ZaptecManager
-from tests.conftest import make_charger, make_installation, setup_integration
+from tests.conftest import (
+    INSTALLATION_DATA,
+    make_charger,
+    make_installation,
+    reseed,
+    setup_integration,
+)
 
 
 @pytest.mark.parametrize(
@@ -536,6 +546,8 @@ async def test_setup_entry_keeps_installation_missing_from_the_response(
     entry.add_to_hass(hass)
     installation = _add_device(device_registry, entry, "inst-mock-1")
     entity_id = _add_entity(entity_registry, entry, installation, "inst-mock-1_current")
+    issue_id = f"insufficient_role_{entry.entry_id}_inst-mock-1"
+    _create_issue(hass, issue_id)
     charger = mock_zaptec.chargers[0]
     charger.installation = None
     charger.get.side_effect = {"InstallationId": "inst-mock-1"}.get
@@ -552,6 +564,7 @@ async def test_setup_entry_keeps_installation_missing_from_the_response(
     assert manager.tracked_devices == {"chg-mock-1"}
     assert device_registry.async_get(installation.id) is not None
     assert entity_registry.async_get(entity_id) is not None
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
@@ -589,3 +602,86 @@ async def test_first_time_setup_maps_api_errors(
     mock_zaptec.build.assert_awaited_once()
     assert mock_config_entry.state is state
     assert any(mock_config_entry.async_get_active_flows(hass, {SOURCE_REAUTH})) is reauth
+
+
+def _create_issue(hass: HomeAssistant, issue_id: str) -> None:
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        is_fixable=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="insufficient_role",
+    )
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_role_issues_are_removed_with_the_entry(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
+) -> None:
+    """A reload keeps an ignored issue, removing the entry deletes only its own."""
+    reseed(mock_zaptec.installations[0], INSTALLATION_DATA | {"CurrentUserRoles": "User"})
+    await setup_integration(hass, mock_config_entry, mock_zaptec)
+    registry = ir.async_get(hass)
+    issue_id = f"insufficient_role_mock_entry_1_{INSTALLATION_DATA['Id']}"
+    other_id = f"insufficient_role_other_entry_{INSTALLATION_DATA['Id']}"
+    _create_issue(hass, other_id)
+    ir.async_ignore_issue(hass, DOMAIN, issue_id, ignore=True)
+
+    with patch("custom_components.zaptec.Zaptec", return_value=mock_zaptec):
+        assert await hass.config_entries.async_reload(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+    assert registry.async_get_issue(DOMAIN, issue_id).dismissed_version is not None
+
+    await hass.config_entries.async_remove(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert registry.async_get_issue(DOMAIN, issue_id) is None
+    assert registry.async_get_issue(DOMAIN, other_id) is not None
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_setup_removes_role_issues_of_untracked_installations(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_zaptec: MagicMock
+) -> None:
+    """An issue for an installation that is no longer tracked is deleted at setup."""
+    issue_id = "insufficient_charger_role_mock_entry_1_inst-gone"
+    _create_issue(hass, issue_id)
+
+    await setup_integration(hass, mock_config_entry, mock_zaptec)
+
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+@pytest.mark.parametrize(
+    ("configured", "expect_removed"),
+    [
+        (["chg-mock-1"], True),
+        # A selected charger is missing, so its installation can be missing too.
+        (["chg-mock-1", "chg-gone-from-api"], False),
+    ],
+)
+async def test_setup_keeps_ignored_role_issue_on_incomplete_response(
+    hass: HomeAssistant, mock_zaptec: MagicMock, configured: list[str], expect_removed: bool
+) -> None:
+    """An ignored issue is only deleted when all selected chargers were returned."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_USERNAME: "user",
+            CONF_PASSWORD: "pass",
+            CONF_MANUAL_SELECT: True,
+            CONF_CHARGERS: configured,
+        },
+    )
+    issue_id = f"insufficient_role_{entry.entry_id}_inst-gone"
+    _create_issue(hass, issue_id)
+    ir.async_ignore_issue(hass, DOMAIN, issue_id, ignore=True)
+
+    await setup_integration(hass, entry, mock_zaptec)
+
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    assert (issue is None) is expect_removed
+    if issue is not None:
+        assert issue.dismissed_version is not None

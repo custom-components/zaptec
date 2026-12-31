@@ -231,5 +231,15 @@
         "no_devices_found": {
             "message": "Aucune installation ni borne Zaptec trouvée pour le compte {username}. Vérifiez via Reconfigurer qu'il s'agit du bon compte Zaptec et que les bornes sélectionnées existent toujours."
         }
+    },
+    "issues": {
+        "insufficient_charger_role": {
+            "title": "Accès limité aux bornes de {installation_name}",
+            "description": "Le compte Zaptec utilisé par cette intégration n'a pas le rôle Owner ou Service sur les bornes suivantes de l'installation « {installation_name} » : {chargers}. Modifier leurs paramètres ou leur envoyer des commandes, comme un redémarrage, nécessite le rôle Owner ou Service.\n\nPour activer ces commandes, accordez à ce compte l'accès Owner ou Service à ces bornes dans le portail Zaptec. Rechargez ensuite cette intégration."
+        },
+        "insufficient_role": {
+            "title": "Accès limité à {installation_name}",
+            "description": "Le compte Zaptec utilisé par cette intégration n'a que le ou les rôles suivants sur l'installation « {installation_name} » : {role}. Modifier le courant disponible ou le seuil de commutation triphasé vers monophasé nécessite le rôle Owner ou Service. Les bornes peuvent aussi nécessiter ce rôle.\n\nPour activer ces commandes, accordez à ce compte l'accès Owner ou Service à cette installation dans le portail Zaptec. Rechargez ensuite cette intégration."
+        }
     }
 }
