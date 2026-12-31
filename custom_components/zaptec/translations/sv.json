@@ -1,7 +1,8 @@
 {
     "config": {
         "abort": {
-            "already_exists": "En instans med laddare finns redan."
+            "already_configured": "Kontot är redan konfigurerat",
+            "unique_id_mismatch": "Du måste använda samma konto som användes för att konfigurera integrationen."
         },
         "error": {
             "cannot_connect": "Det gick inte att ansluta",
@@ -15,6 +16,12 @@
                 "description": "Välj laddarna du vill lägga till i Home Assistant.",
                 "data": {
                     "chargers": "Laddare"
+                }
+            },
+            "reauth_confirm": {
+                "title": "Autentiseringen har upphört att gälla för {name}",
+                "data": {
+                    "password": "Lösenord"
                 }
             },
             "reconfigure": {
@@ -230,6 +237,16 @@
         },
         "no_devices_found": {
             "message": "Inga Zaptec-installationer eller laddare hittades för kontot {username}. Kontrollera via Konfigurera om att detta är rätt Zaptec-konto och att de valda laddarna fortfarande finns."
+        }
+    },
+    "issues": {
+        "insufficient_charger_role": {
+            "title": "Begränsad åtkomst till laddare i {installation_name}",
+            "description": "Zaptec-kontot som används av den här integrationen har inte rollen Owner eller Service på följande laddare i installationen \"{installation_name}\": {chargers}. Att ändra deras inställningar eller skicka kommandon till dem, som omstart, kräver rollen Owner eller Service.\n\nFör att aktivera dessa kontroller, ge Owner- eller Service-åtkomst för dessa laddare till det här kontot i Zaptec Portal. Ladda sedan om den här integrationen."
+        },
+        "insufficient_role": {
+            "title": "Begränsad åtkomst till {installation_name}",
+            "description": "Zaptec-kontot som används av den här integrationen har endast följande roll(er) på installationen \"{installation_name}\": {role}. Att ändra tillgänglig ström eller strömmen för växling från trefas till enfas kräver rollen Owner eller Service. Laddare kan också behöva den här rollen.\n\nFör att aktivera dessa kontroller, ge Owner- eller Service-åtkomst för den här installationen till det här kontot i Zaptec Portal. Ladda sedan om den här integrationen."
         }
     }
 }

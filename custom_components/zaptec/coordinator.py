@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import timedelta
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from pyzaptec import Charger, Installation, Zaptec, ZaptecApiError, ZaptecBase
+from pyzaptec import Charger, Installation, Zaptec, ZaptecApiError, ZaptecBase, has_write_role
 
 from .const import (
     DOMAIN,
@@ -36,6 +38,19 @@ class ZaptecUpdateOptions:
     tracked_devices: set[str]
     poll_args: dict[str, bool]
     zaptec_object: ZaptecBase | None
+
+
+def async_delete_role_issues(
+    hass: HomeAssistant, entry_id: str, *, keep: Collection[str] = ()
+) -> None:
+    """Delete the entry's role issues, except for the installation ids in `keep`."""
+    for domain, issue_id in list(ir.async_get(hass).issues):
+        if (
+            domain == DOMAIN
+            and f"_role_{entry_id}_" in issue_id
+            and not issue_id.endswith(tuple(keep))
+        ):
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 
 class ZaptecUpdateCoordinator(DataUpdateCoordinator[None]):
@@ -120,6 +135,73 @@ class ZaptecUpdateCoordinator(DataUpdateCoordinator[None]):
         except ZaptecApiError as err:
             _LOGGER.exception("Fetching data failed")
             raise UpdateFailed(err) from err
+
+        if isinstance(self.options.zaptec_object, Installation):
+            self._check_installation_role(self.options.zaptec_object)
+
+    def _check_installation_role(self, installation: Installation) -> None:
+        """Create or clear the Repair issues for insufficient write access.
+
+        Roles are per object, so an account can be Owner on the installation and
+        User on one of its chargers. At most one issue exists per installation.
+
+        Re-creating an issue on every poll keeps the user's "Ignore". Deleting it
+        resets that, so only do so once the role is known to be sufficient.
+        """
+        roles = cast("str | None", installation.get("CurrentUserRoles"))
+        if roles is None:
+            return
+
+        name = str(installation.get("Name", installation.qual_id))
+        suffix = f"{self.config_entry.entry_id}_{installation.id}"
+        issue_id = f"insufficient_role_{suffix}"
+        charger_issue_id = f"insufficient_charger_role_{suffix}"
+
+        if has_write_role(roles) is False:
+            ir.async_delete_issue(self.hass, DOMAIN, charger_issue_id)
+            self._create_role_issue(
+                issue_id,
+                "insufficient_role",
+                {"installation_name": name, "role": roles or "None"},
+            )
+            return
+
+        ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+
+        access = [
+            (
+                str(charger.get("Name", charger.qual_id)),
+                has_write_role(cast("str | None", charger.get("CurrentUserRoles"))),
+            )
+            for charger in installation.chargers
+            if charger.id in self.manager.tracked_devices
+        ]
+        restricted = sorted(name for name, allowed in access if allowed is False)
+        if not restricted:
+            if all(allowed for _, allowed in access):
+                ir.async_delete_issue(self.hass, DOMAIN, charger_issue_id)
+            return
+
+        self._create_role_issue(
+            charger_issue_id,
+            "insufficient_charger_role",
+            {"installation_name": name, "chargers": ", ".join(restricted)},
+        )
+
+    def _create_role_issue(
+        self, issue_id: str, translation_key: str, placeholders: dict[str, str]
+    ) -> None:
+        """Raise a non-fixable warning pointing at the Zaptec Portal."""
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=translation_key,
+            translation_placeholders=placeholders,
+            learn_more_url="https://portal.zaptec.com/",
+        )
 
     async def _trigger_poll(self, zaptec_obj: ZaptecBase) -> None:
         """Trigger a poll update sequence for the given object.

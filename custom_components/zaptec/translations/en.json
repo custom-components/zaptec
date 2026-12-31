@@ -1,7 +1,8 @@
 {
     "config": {
         "abort": {
-            "already_exists": "One instance of Zaptec already exists."
+            "already_configured": "Account is already configured",
+            "unique_id_mismatch": "You have to use the same account that was used to configure the integration."
         },
         "error": {
             "cannot_connect": "Failed to connect",
@@ -15,6 +16,12 @@
                 "description": "Select the chargers you want to add to Home Assistant.",
                 "data": {
                     "chargers": "Chargers"
+                }
+            },
+            "reauth_confirm": {
+                "title": "Authentication expired for {name}",
+                "data": {
+                    "password": "Password"
                 }
             },
             "reconfigure": {
@@ -230,6 +237,16 @@
         },
         "no_devices_found": {
             "message": "No Zaptec installations or chargers found for account {username}. Check that this is the right Zaptec account and that the selected chargers still exist, using Reconfigure."
+        }
+    },
+    "issues": {
+        "insufficient_charger_role": {
+            "title": "Limited access to chargers in {installation_name}",
+            "description": "The Zaptec account used by this integration does not have the Owner or Service role on the following charger(s) in installation \"{installation_name}\": {chargers}. Changing their settings or sending them commands, such as restart, requires the Owner or Service role.\n\nTo enable these controls, grant Owner or Service access for those chargers to this account in the Zaptec Portal. Then reload this integration."
+        },
+        "insufficient_role": {
+            "title": "Limited access to {installation_name}",
+            "description": "The Zaptec account used by this integration only has the following role(s) on installation \"{installation_name}\": {role}. Changing the available current or the 3-to-1 phase switch current requires the Owner or Service role. Chargers may need this role too.\n\nTo enable these controls, grant Owner or Service access for this installation to this account in the Zaptec Portal. Then reload this integration."
         }
     }
 }

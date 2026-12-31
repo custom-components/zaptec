@@ -39,12 +39,17 @@ Confirmed to work with Zaptec products
 
 # Requirements
 
-* Home Assistant 2026.8 or newer.
+* Home Assistant 2026.10 or newer.
 * A user with access to [Zaptec Portal](https://portal.zaptec.com/).
 * If you want to use the controls at the [Installation](#zaptec-device-concept) level:
   * A Zaptec Portal user with _Owner_ or _Service_ privileges.
   * Disable [Zaptec Sense](https://help.zaptec.com/smart-charging/how-to-manage-zaptec-sense-in-the-zaptec-portal) (aka APM/Automatic Power Management).
   * Disable [stand-alone mode](https://help.zaptec.com/product-information/stand-alone-mode-for-zaptec-charging-stations-how-it-works-and-when-to-use-it).
+
+> [!NOTE]
+> Changing settings and sending commands requires the _Owner_ or _Service_ role on
+> the installation and its chargers. If the account lacks it, a notice appears under
+> *Settings → Repairs*. Grant the role and reload the integration, or select "Ignore".
 
 # Known issues
 
@@ -68,6 +73,8 @@ Confirmed to work with Zaptec products
   This feed requires Home Assistant's [Recorder](https://www.home-assistant.io/integrations/recorder/)
   integration (enabled by default). If you have disabled the recorder, the `<charger name> Energy` entry
   simply isn't created - the rest of the integration continues to work as normal.
+* With only the _User_ role, Zaptec blocks most charger data and live updates. Online
+  status and operating mode still work.
 
 ## Features missing from the API
 
