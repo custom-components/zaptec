@@ -42,6 +42,16 @@ class ZaptecButton(ZaptecBaseEntity[Charger], ButtonEntity):
         await self.trigger_poll()
 
 
+class ZaptecAuthorizationButton(ZaptecButton):
+    """Button that only has a use when charging requires authorization."""
+
+    @property
+    def available(self) -> bool:
+        """Return True if entity is available."""
+        # Stays available if the setting is unknown
+        return super().available and self.zaptec_obj.get("AuthenticationRequired") is not False
+
+
 @dataclass(frozen=True, kw_only=True)
 class ZapButtonEntityDescription(ZaptecEntityDescription, ButtonEntityDescription):
     """Class describing Zaptec button entities."""
@@ -66,13 +76,13 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         key="authorize_charge",
         translation_key="authorize_charge",
         icon="mdi:lock-check-outline",
-        cls=ZaptecButton,
+        cls=ZaptecAuthorizationButton,
     ),
     ZapButtonEntityDescription(
         key="deauthorize_and_stop",
         translation_key="deauthorize_and_stop",
         icon="mdi:lock-remove-outline",
-        cls=ZaptecButton,
+        cls=ZaptecAuthorizationButton,
     ),
     ZapButtonEntityDescription(
         key="restart_charger",
