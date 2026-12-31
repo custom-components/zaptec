@@ -152,7 +152,9 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
             step_id="reconfigure" if self.source == SOURCE_RECONFIGURE else "user",
             data_schema=self.add_suggested_values_to_schema(
                 data_schema=schema,
-                suggested_values=self.get_suggested_values(),
+                suggested_values=self.get_suggested_values()
+                if user_input is None
+                else user_input,
             ),
             errors=errors,
         )

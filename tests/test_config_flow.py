@@ -109,7 +109,11 @@ async def test_user_flow_creates_an_entry(
     ],
 )
 async def test_user_flow_recovers_from_login_errors(
-    hass: HomeAssistant, mock_zaptec: MagicMock, error: Exception, expected: str
+    hass: HomeAssistant,
+    mock_zaptec: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+    expected: str,
 ) -> None:
     """A failed login shows the reason, and the user can try again."""
     mock_zaptec.login.side_effect = error
@@ -117,6 +121,9 @@ async def test_user_flow_recovers_from_login_errors(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     assert result["errors"] == {"base": expected}
+    assert _suggested_values(result) == CREDENTIALS
+    # Only unknown errors need a traceback to find the cause
+    assert ("Traceback" in caplog.text) is (expected == "unknown")
 
     mock_zaptec.login.side_effect = None
     result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
@@ -208,6 +215,7 @@ async def test_user_flow_recovers_from_errors_fetching_the_chargers(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     assert result["errors"] == {"base": expected}
+    assert _suggested_values(result) == user_input
 
     mock_zaptec.build.side_effect = None
     result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
@@ -222,14 +230,16 @@ async def test_user_flow_recovers_from_errors_fetching_the_chargers(
 async def test_reconfigure_recovers_from_errors_fetching_the_chargers(
     hass: HomeAssistant, mock_zaptec: MagicMock, entry: MockConfigEntry
 ) -> None:
-    """Reconfiguring can be retried too, with the current chargers still suggested."""
-    user_input = CREDENTIALS | {CONF_MANUAL_SELECT: True}
+    """Reconfiguring can be retried too, without losing the changes."""
+    # The form leaves out the prefix when it is cleared
+    user_input = CREDENTIALS | {CONF_PASSWORD: "new", CONF_MANUAL_SELECT: True}
     result = await entry.start_reconfigure_flow(hass)
     mock_zaptec.build.side_effect = RequestTimeoutError("slow")
     result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "reconfigure"
     assert result["errors"] == {"base": "cannot_connect"}
+    assert _suggested_values(result) == user_input
 
     mock_zaptec.build.side_effect = None
     result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
