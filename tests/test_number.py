@@ -3,15 +3,15 @@
 import pytest
 from pyzaptec.const import DEFAULT_MIN_CURRENT
 
-from custom_components.zaptec.manager import ZaptecEntityDescription
+from custom_components.zaptec.entity import ZaptecEntityDescription
 from custom_components.zaptec.number import (
     CHARGER_ENTITIES,
     INSTALLATION_ENTITIES,
-    ZapNumberEntityDescription,
+    ZaptecNumberEntityDescription,
 )
 
 
-def _find(descriptions: list[ZaptecEntityDescription], key: str) -> ZapNumberEntityDescription:
+def _find(descriptions: list[ZaptecEntityDescription], key: str) -> ZaptecNumberEntityDescription:
     """Return the entity description with the given key."""
     return next(d for d in descriptions if d.key == key)
 

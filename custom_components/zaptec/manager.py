@@ -6,17 +6,15 @@ import asyncio
 from collections.abc import Awaitable, Callable, Collection, Iterable
 import contextlib
 from copy import copy
-from dataclasses import dataclass
 import logging
 import random
 import ssl
 import time
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.entity import DeviceInfo, EntityDescription
 from homeassistant.util.ssl import get_default_context
 from pyzaptec import STREAM_TRANSIENT_ERRORS, Charger, Installation, Zaptec, ZaptecBase
 
@@ -32,19 +30,12 @@ from .const import (
     STREAM_RECONNECT_STABLE_TIME,
 )
 from .coordinator import ZaptecUpdateCoordinator
-from .entity import KeyUnavailableError, ZaptecBaseEntity
+from .entity import KeyUnavailableError, ZaptecBaseEntity, ZaptecEntityDescription
 from .statistics import ZaptecStatisticsCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
 type ZaptecConfigEntry = ConfigEntry[ZaptecManager]
-
-
-@dataclass(frozen=True, kw_only=True)
-class ZaptecEntityDescription(EntityDescription):
-    """Class describing Zaptec entities."""
-
-    cls: type[ZaptecBaseEntity[Any]]
 
 
 async def _stream_supervisor(
@@ -185,7 +176,7 @@ class ZaptecManager:
         fields = self._device_fields(zaptec_obj)
         if via_device_id is not None:
             fields["via_device_id"] = via_device_id
-        dev_info = DeviceInfo(**fields)
+        dev_info = dr.DeviceInfo(**fields)
 
         entities: list[ZaptecBaseEntity] = []
         for description in descriptions:
@@ -314,7 +305,7 @@ class ZaptecManager:
         The zaptec objects are updated in-place prior to this callback being called.
         """
         charger_id = event.get("ChargerId")
-        coordinator = self.device_coordinators.get(charger_id)
+        coordinator = self.device_coordinators.get(cast(str, charger_id))
         if coordinator is None:
             _LOGGER.debug(
                 "Received stream update for unknown charger %s, ignoring",

@@ -18,13 +18,20 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from pyzaptec import ZCONST, get_ocmf_max_reader_value
 
 from .authorization import authorization_label
-from .entity import ZaptecBaseEntity
-from .manager import ZaptecConfigEntry, ZaptecEntityDescription
+from .entity import ZaptecBaseEntity, ZaptecEntityDescription
+from .manager import ZaptecConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class ZaptecSensor(ZaptecBaseEntity, SensorEntity):
+def _lower_if_str[T](value: T) -> T:
+    """Convert a string to lower case if it is a string."""
+    if isinstance(value, str):
+        return value.lower()  # type: ignore[return-value]
+    return value
+
+
+class ZaptecSensor(ZaptecBaseEntity, SensorEntity):  # type: ignore[misc]
     """Base class for Zaptec sensors."""
 
     # What to log on entity update
@@ -47,7 +54,7 @@ class ZaptecSensorTranslate(ZaptecSensor):
     value to lower case before setting the value in the entity.
     """
 
-    entity_description: SensorEntityDescription
+    entity_description: ZaptecSensorEntityDescription
 
     # What to log on entity update
     _log_attribute = "_attr_native_value"
@@ -56,7 +63,7 @@ class ZaptecSensorTranslate(ZaptecSensor):
         """Post initialization."""
         # Convert any options strings into lower case for translations
         if (options := self.entity_description.options) is not None:
-            self.entity_description = replace(
+            self.entity_description = replace(  # type: ignore[assignment]
                 self.entity_description,
                 options=[s.lower() for s in options],
             )
@@ -66,7 +73,7 @@ class ZaptecSensorTranslate(ZaptecSensor):
         """Update the entity from Zaptec data."""
         # Called from ZaptecBaseEntity._handle_coordinator_update()
         # Convert any strings to lower case because they will be used for translations
-        self._attr_native_value = self._get_zaptec_value(lower_case_str=True)
+        self._attr_native_value = _lower_if_str(self._get_zaptec_value())
         self._attr_available = True
 
 
@@ -88,7 +95,8 @@ class ZaptecChargeSensor(ZaptecSensorTranslate):
     def _update_from_zaptec(self) -> None:
         """Update the entity from Zaptec data."""
         # Called from ZaptecBaseEntity._handle_coordinator_update()
-        self._attr_native_value: str = self._get_zaptec_value(lower_case_str=True)
+        # Convert any strings to lower case because they will be used for translations
+        self._attr_native_value: str = _lower_if_str(self._get_zaptec_value())
         self._attr_icon = self.CHARGE_MODE_ICON_MAP.get(
             self._attr_native_value, self.CHARGE_MODE_ICON_MAP["unknown"]
         )
@@ -100,7 +108,7 @@ class ZaptecEnengySensor(ZaptecSensor):
 
     _log_attribute = "_attr_native_value"
     # This entity use several attributes from Zaptec
-    _log_zaptec_key: Final = ["signed_meter_value", "completed_session"]
+    _log_api_fields: Final = ["SignedMeterValue", "CompletedSession"]  # type: ignore[misc]
 
     @callback
     def _update_from_zaptec(self) -> None:
@@ -113,8 +121,8 @@ class ZaptecEnengySensor(ZaptecSensor):
 
         # Get the two OCMF data structures from Zaptec. The first one must exists,
         # the second one is optional.
-        meter_value = self._get_zaptec_value(key="signed_meter_value")
-        session = self._get_zaptec_value(key="completed_session", default={})
+        meter_value = self._get_zaptec_value(api_field="SignedMeterValue")
+        session = self._get_zaptec_value(api_field="CompletedSession", default={})
 
         # Get the latest energy reading from both and use the largest value
         reading = get_ocmf_max_reader_value(meter_value)
@@ -143,13 +151,14 @@ class ZaptecAuthorizedBySensor(ZaptecSensor):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ZapSensorEntityDescription(ZaptecEntityDescription, SensorEntityDescription):
+class ZaptecSensorEntityDescription(ZaptecEntityDescription, SensorEntityDescription):
     """Provide a description of a Zaptec sensor."""
 
 
 INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="available_current_phase1",
+        api_field="AvailableCurrentPhase1",
         translation_key="available_current_phase1",
         device_class=SensorDeviceClass.CURRENT,
         icon="mdi:current-ac",
@@ -157,8 +166,9 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="available_current_phase2",
+        api_field="AvailableCurrentPhase2",
         translation_key="available_current_phase2",
         device_class=SensorDeviceClass.CURRENT,
         icon="mdi:current-ac",
@@ -166,8 +176,9 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="available_current_phase3",
+        api_field="AvailableCurrentPhase3",
         translation_key="available_current_phase3",
         device_class=SensorDeviceClass.CURRENT,
         icon="mdi:current-ac",
@@ -175,8 +186,9 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="max_current",
+        api_field="MaxCurrent",
         translation_key="max_current",
         device_class=SensorDeviceClass.CURRENT,
         entity_category=const.EntityCategory.DIAGNOSTIC,
@@ -185,8 +197,9 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="authentication_type",
+        api_field="AuthenticationType",
         translation_key="authentication_type",
         device_class=SensorDeviceClass.ENUM,
         entity_category=const.EntityCategory.DIAGNOSTIC,
@@ -195,8 +208,9 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
         cls=ZaptecSensorTranslate,
         # No state class as its not a numeric value
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="installation_type",
+        api_field="InstallationType",
         translation_key="installation_type",
         device_class=SensorDeviceClass.ENUM,
         entity_category=const.EntityCategory.DIAGNOSTIC,
@@ -205,8 +219,9 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
         cls=ZaptecSensor,
         # No state class as its not a numeric value
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="network_type",
+        api_field="NetworkType",
         translation_key="network_type",
         device_class=SensorDeviceClass.ENUM,
         entity_category=const.EntityCategory.DIAGNOSTIC,
@@ -218,8 +233,9 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
 ]
 
 CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="charger_operation_mode",
+        api_field="ChargerOperationMode",
         translation_key="charger_operation_mode",
         device_class=SensorDeviceClass.ENUM,
         options=ZCONST.charger_operation_modes_list,
@@ -227,8 +243,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         cls=ZaptecChargeSensor,
         # No state class as its not a numeric value
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="current_phase1",
+        api_field="CurrentPhase1",
         translation_key="current_phase1",
         device_class=SensorDeviceClass.CURRENT,
         icon="mdi:current-ac",
@@ -236,8 +253,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="current_phase2",
+        api_field="CurrentPhase2",
         translation_key="current_phase2",
         device_class=SensorDeviceClass.CURRENT,
         icon="mdi:current-ac",
@@ -245,8 +263,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="current_phase3",
+        api_field="CurrentPhase3",
         translation_key="current_phase3",
         device_class=SensorDeviceClass.CURRENT,
         icon="mdi:current-ac",
@@ -254,8 +273,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="voltage_phase1",
+        api_field="VoltagePhase1",
         translation_key="voltage_phase1",
         device_class=SensorDeviceClass.VOLTAGE,
         icon="mdi:sine-wave",
@@ -263,8 +283,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="voltage_phase2",
+        api_field="VoltagePhase2",
         translation_key="voltage_phase2",
         device_class=SensorDeviceClass.VOLTAGE,
         icon="mdi:sine-wave",
@@ -272,8 +293,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="voltage_phase3",
+        api_field="VoltagePhase3",
         translation_key="voltage_phase3",
         device_class=SensorDeviceClass.VOLTAGE,
         icon="mdi:sine-wave",
@@ -281,8 +303,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="total_charge_power",
+        api_field="TotalChargePower",
         translation_key="total_charge_power",
         device_class=SensorDeviceClass.POWER,
         icon="mdi:flash",
@@ -290,8 +313,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="total_charge_power_session",
+        api_field="TotalChargePowerSession",
         translation_key="total_charge_power_session",
         device_class=SensorDeviceClass.ENERGY,
         icon="mdi:counter",
@@ -299,10 +323,11 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.TOTAL_INCREASING,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         # This key is no longer used to get Zaptec values, but is linked to the
         # entity unique_id, so it is kept for <0.7 compatibility
         key="signed_meter_value_kwh",
+        api_field="SignedMeterValueKwh",
         translation_key="signed_meter_value",
         device_class=SensorDeviceClass.ENERGY,
         icon="mdi:counter",
@@ -310,8 +335,10 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.TOTAL_INCREASING,
         cls=ZaptecEnengySensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
+        # Keeping this key for backward compatibility with existing entity IDs
         key="completed_session.Energy",
+        api_field="CompletedSession.Energy",
         translation_key="completed_session_energy",
         device_class=SensorDeviceClass.ENERGY,
         icon="mdi:counter",
@@ -319,8 +346,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.TOTAL_INCREASING,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="humidity",
+        api_field="Humidity",
         translation_key="humidity",
         device_class=SensorDeviceClass.HUMIDITY,
         icon="mdi:water-percent",
@@ -329,8 +357,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="temperature_internal5",
+        api_field="TemperatureInternal5",
         translation_key="temperature_internal5",
         device_class=SensorDeviceClass.TEMPERATURE,
         icon="mdi:temperature-celsius",
@@ -339,8 +368,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="charge_current_set",
+        api_field="ChargeCurrentSet",
         translation_key="charge_current_set",
         device_class=SensorDeviceClass.CURRENT,
         icon="mdi:current-ac",
@@ -348,8 +378,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         state_class=SensorStateClass.MEASUREMENT,
         cls=ZaptecSensor,
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="device_type",
+        api_field="DeviceType",
         translation_key="device_type",
         device_class=SensorDeviceClass.ENUM,
         entity_category=const.EntityCategory.DIAGNOSTIC,
@@ -358,15 +389,18 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         cls=ZaptecSensor,
         # No state class as its not a numeric value
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
         key="charger_current_user_uuid",
+        api_field="ChargerCurrentUserUuid",
         translation_key="authorized_by",
         icon="mdi:card-account-details-outline",
         cls=ZaptecAuthorizedBySensor,
         # No state/device class: opaque identifier string, not numeric or enum
     ),
-    ZapSensorEntityDescription(
+    ZaptecSensorEntityDescription(
+        # Keeping this key for backward compatibility with existing entity IDs
         key="completed_session.AuthenticationCode",
+        api_field="CompletedSession.AuthenticationCode",
         translation_key="completed_session_authorized_by",
         icon="mdi:card-account-details",
         cls=ZaptecAuthorizedBySensor,
