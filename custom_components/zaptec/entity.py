@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 import logging
 from typing import Any
 
 from homeassistant.core import callback
-from homeassistant.helpers.entity import DeviceInfo, EntityDescription
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from pyzaptec import MISSING, Missing, ZaptecBase
 
@@ -26,39 +28,49 @@ class KeyUnavailableError(Exception):
         self.key = key
 
 
+@dataclass(frozen=True, kw_only=True)
+class ZaptecEntityDescription(EntityDescription):
+    """Class describing Zaptec entities."""
+
+    api_field: str
+    cls: type[ZaptecBaseEntity[Any]]
+
+
 class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
     CoordinatorEntity[ZaptecUpdateCoordinator]
 ):
     """Base class for Zaptec entities."""
 
     coordinator: ZaptecUpdateCoordinator
+    entity_description: ZaptecEntityDescription
     zaptec_obj: ZaptecObjectT
     _attr_has_entity_name = True
     _prev_value: Any = MISSING
     _prev_available: bool = True  # Assume the entity is available at start for logging
     _log_attribute: str | None = None
     """The attribute to log when the value changes."""
+    _log_api_fields: str | list[str] | None
 
     def __init__(
         self,
         coordinator: ZaptecUpdateCoordinator,
         zaptec_object: ZaptecObjectT,
-        description: EntityDescription,
+        description: ZaptecEntityDescription,
         device_info: DeviceInfo,
     ) -> None:
         """Initialize the Zaptec entity."""
         super().__init__(coordinator)
 
         self.zaptec_obj = zaptec_object
-        self.entity_description = description
+        self.entity_description = description  # pyright: ignore[reportIncompatibleVariableOverride]
         self._attr_unique_id = f"{zaptec_object.id}_{description.key}"
         self._attr_device_info = device_info
 
-        # Set the zaptec attribute for logging. Inheriting classes can override
+        # Set the zaptec API field for logging. Inheriting classes can override
         # this to change the default behavior. None means that the entity
         # doesn't use any attributes from Zaptec.
-        if not hasattr(self, "_log_zaptec_key"):
-            self._log_zaptec_key = description.key
+        if not hasattr(self, "_log_api_fields"):
+            self._log_api_fields = description.api_field
 
         # Call this last if the inheriting class needs to do some addition
         # initialization
@@ -94,13 +106,18 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
 
     @callback
     def _get_zaptec_value(
-        self, *, default: Any | Missing = MISSING, key: str = "", lower_case_str: bool = False
+        self,
+        *,
+        default: Any | Missing = MISSING,
+        api_field: str = "",
     ) -> Any:
-        """Retrieve a value from the Zaptec object.
+        """Retrieve a value from the api field from the Zaptec object.
 
         Helper to retrieve the value from the Zaptec object. This is to
         be called from _handle_coordinator_update() in the inheriting class.
-        It will fetch the attr given by the entity description key.
+        It will fetch the value corresponding to the given api_field from the
+        Zaptec object. If omitted it will use the api_field from the entity
+        description.
 
         Raises:
             KeyUnavailableError: If key doesn't exist or obj doesn't have
@@ -108,33 +125,32 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
 
         """
         obj = self.zaptec_obj
-        key = key or self.key
-        for k in key.split("."):
+        api_field = api_field or self.api_field
+        for k in api_field.split("."):
             try:
-                obj = obj.get(k, default)
+                obj = obj.get(k, default)  # type: ignore[arg-type, assignment]
             except AttributeError:
                 # This means that obj doesn't have `.get()`, which indicates that obj isn't a
                 # a Mapping-like object.
-                suffix = f". Failed getting {k!r}" if k != key else ""
+                suffix = f". Failed getting {k!r}" if k != api_field else ""
                 raise KeyUnavailableError(
-                    key, f"Failed to retrieve {key!r} from {self.zaptec_obj.qual_id}{suffix}"
+                    api_field,
+                    f"Failed to retrieve {api_field!r} from {self.zaptec_obj.qual_id}{suffix}",
                 ) from None
             if obj is MISSING:
-                suffix = f". Key {k!r} doesn't exitst" if k != key else ""
+                suffix = f". Key {k!r} doesn't exitst" if k != api_field else ""
                 raise KeyUnavailableError(
-                    key, f"Failed to retrieve {key!r} from {self.zaptec_obj.qual_id}{suffix}"
+                    api_field,
+                    f"Failed to retrieve {api_field!r} from {self.zaptec_obj.qual_id}{suffix}",
                 )
             if obj is default:
                 return obj
-        if isinstance(obj, str) and lower_case_str:
-            # If the value is a string, convert it to lower case if requested
-            obj = obj.lower()
         return obj
 
     @property
     def _log_zaptec_attribute(self) -> str:
         """Get the zaptec attribute name for logging."""
-        v = self._log_zaptec_key
+        v = self._log_api_fields
         if v is None:
             return ""
         if isinstance(v, str):
@@ -197,6 +213,11 @@ class ZaptecBaseEntity[ZaptecObjectT: ZaptecBase = ZaptecBase](
     def key(self) -> str:
         """Helper to retrieve the key from the entity description."""
         return self.entity_description.key
+
+    @property
+    def api_field(self) -> str:
+        """Helper to retrieve the Zaptec API field from the entity description."""
+        return self.entity_description.api_field
 
     async def trigger_poll(self) -> None:
         """Trigger a poll for this entity."""

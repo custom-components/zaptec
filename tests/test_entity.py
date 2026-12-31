@@ -106,7 +106,7 @@ async def test_value_is_logged_only_when_it_changes(
     entity_id = _get_charger_mode_entity(hass)
     caplog.set_level(logging.DEBUG)
 
-    mock_zaptec.chargers[0].get.side_effect = {"charger_operation_mode": "Connected_Charging"}.get
+    mock_zaptec.chargers[0].get.side_effect = {"ChargerOperationMode": "Connected_Charging"}.get
     await coordinator.async_refresh()
     assert f"{entity_id}  =  'connected_charging'" in caplog.text
 
@@ -127,7 +127,7 @@ async def test_get_zaptec_value_returns_default_when_key_missing(
     entity = _entity_from_coordinator(coordinator)
 
     sentinel = object()
-    assert entity._get_zaptec_value(key="totally_missing_key", default=sentinel) is sentinel  # noqa: SLF001
+    assert entity._get_zaptec_value(api_field="totally_missing_key", default=sentinel) is sentinel  # noqa: SLF001
 
 
 async def test_get_zaptec_value_raises_when_intermediate_value_not_mapping(
@@ -141,9 +141,9 @@ async def test_get_zaptec_value_raises_when_intermediate_value_not_mapping(
     coordinator = manager.device_coordinators["chg-mock-1"]
     entity = _entity_from_coordinator(coordinator)
 
-    # "operating_mode" is a plain string, which has no `.get()`
+    # "OperatingMode" is a plain string, which has no `.get()`
     with pytest.raises(KeyUnavailableError):
-        entity._get_zaptec_value(key="operating_mode.sub")  # noqa: SLF001
+        entity._get_zaptec_value(api_field="OperatingMode.sub")  # noqa: SLF001
 
 
 async def test_log_zaptec_attribute_formats_none_str_iterable_and_scalar_keys(
@@ -157,16 +157,16 @@ async def test_log_zaptec_attribute_formats_none_str_iterable_and_scalar_keys(
     coordinator = manager.device_coordinators["chg-mock-1"]
     entity = _entity_from_coordinator(coordinator)
 
-    entity._log_zaptec_key = None  # noqa: SLF001
+    entity._log_api_fields = None  # noqa: SLF001
     assert entity._log_zaptec_attribute == ""  # noqa: SLF001
 
-    entity._log_zaptec_key = "foo"  # noqa: SLF001
+    entity._log_api_fields = "foo"  # noqa: SLF001
     assert entity._log_zaptec_attribute == ".foo"  # noqa: SLF001
 
-    entity._log_zaptec_key = ["foo", "bar"]  # noqa: SLF001
+    entity._log_api_fields = ["foo", "bar"]  # noqa: SLF001
     assert entity._log_zaptec_attribute == ".foo and .bar"  # noqa: SLF001
 
-    entity._log_zaptec_key = 42  # noqa: SLF001
+    entity._log_api_fields = 42  # noqa: SLF001
     assert entity._log_zaptec_attribute == ".42"  # noqa: SLF001
 
 

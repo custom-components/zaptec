@@ -9,6 +9,7 @@
 * Migration of the API facing parts of the integrating to a self contained
   package https://github.com/ha-zaptec-community/pyzaptec (#467)
 * CI, devcontainer and project setup fixes (#470)
+* Added tests for the entity platforms (#497)
 * Replaces via_device with via_device_id to avoid deprecation warning (#447)
 * **Breaking:** Minimum supported Home Assistant version is now 2026.10 (#447, #485)
 * Added hourly energy statistics per charger for the Energy Dashboard, based on
@@ -42,6 +43,10 @@
 * **Breaking:** Removed the state attributes from the `<name> Charger` and
   `<name> Installation` diagnostics sensors (#388)
 * The charger's serial number is now shown on its device page (#388)
+* **Breaking:** The interface towards pyzaptec is now using Zaptec's PascalCase
+  naming scheme for attributes and commands, not the custom snake_case (#481)
+* Added field `api_field`  in each entity definition to select the API field
+  to retrieve from Zaptec (instead of autogenerating it) (#481)
 
 ## 0.8.8
 

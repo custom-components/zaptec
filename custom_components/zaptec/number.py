@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 import logging
+from typing import cast
 
 from homeassistant import const
 from homeassistant.components.number import (
@@ -25,7 +26,7 @@ from .manager import ZaptecConfigEntry, ZaptecEntityDescription
 _LOGGER = logging.getLogger(__name__)
 
 
-class ZaptecNumber[ZaptecObjectT: ZaptecBase](ZaptecBaseEntity[ZaptecObjectT], NumberEntity):
+class ZaptecNumber[ZaptecObjectT: ZaptecBase](ZaptecBaseEntity[ZaptecObjectT], NumberEntity):  # type: ignore[misc]
     """Base class for Zaptec number entities."""
 
     # What to log on entity update
@@ -43,7 +44,7 @@ class ZaptecNumber[ZaptecObjectT: ZaptecBase](ZaptecBaseEntity[ZaptecObjectT], N
         _LOGGER.debug(
             "Setting %s.%s to <%s> %s   (in %s)",
             self.__class__.__qualname__,
-            self.key,
+            self.api_field,
             type(value).__qualname__,
             value,
             self.zaptec_obj.qual_id,
@@ -53,13 +54,13 @@ class ZaptecNumber[ZaptecObjectT: ZaptecBase](ZaptecBaseEntity[ZaptecObjectT], N
 class ZaptecAvailableCurrentNumber(ZaptecNumber[Installation]):
     """Zaptec available current number entity."""
 
-    entity_description: ZapNumberEntityDescription
+    entity_description: ZaptecNumberEntityDescription
 
     def _post_init(self) -> None:
         # Get the max current rating from the reported max current
-        self.entity_description = replace(
+        self.entity_description = replace(  # type: ignore[assignment]
             self.entity_description,
-            native_max_value=self.zaptec_obj.get("MaxCurrent", 32),
+            native_max_value=cast(int, self.zaptec_obj.get("MaxCurrent", 32)),
         )
 
     async def async_set_native_value(self, value: float) -> None:
@@ -76,7 +77,7 @@ class ZaptecAvailableCurrentNumber(ZaptecNumber[Installation]):
 class ZaptecThreeToOnePhaseSwitchCurrent(ZaptecNumber[Installation]):
     """Zaptec three to one phase switch current number entity."""
 
-    entity_description: ZapNumberEntityDescription
+    entity_description: ZaptecNumberEntityDescription  # type: ignore[reportIncompatibleAssignment]
 
     async def async_set_native_value(self, value: float) -> None:
         """Update to Zaptec."""
@@ -94,20 +95,24 @@ class ZaptecThreeToOnePhaseSwitchCurrent(ZaptecNumber[Installation]):
 class ZaptecSettingNumber(ZaptecNumber[Charger]):
     """Zaptec setting number entity."""
 
-    entity_description: ZapNumberEntityDescription
+    entity_description: ZaptecNumberEntityDescription
 
     def _post_init(self) -> None:
         # Get the max current rating from the reported max current
-        self.entity_description = replace(
+        self.entity_description = replace(  # type: ignore[assignment, reportIncompatibleAssignment]
             self.entity_description,
-            native_max_value=self.zaptec_obj.get("ChargeCurrentInstallationMaxLimit", 32),
+            native_max_value=cast(
+                int, self.zaptec_obj.get("ChargeCurrentInstallationMaxLimit", 32)
+            ),
         )
 
     async def async_set_native_value(self, value: float) -> None:
         """Update to Zaptec."""
         self._log_number(value)
         if not self.entity_description.setting:
-            raise HomeAssistantError(f"No setting for {self.__class__.__qualname__}.{self.key}")
+            raise HomeAssistantError(
+                f"No setting for {self.__class__.__qualname__}.{self.api_field}"
+            )
         try:
             await self.zaptec_obj.set_settings({self.entity_description.setting: value})
         except Exception as exc:
@@ -121,7 +126,7 @@ class ZaptecSettingNumber(ZaptecNumber[Charger]):
 class ZaptecHmiBrightness(ZaptecNumber[Charger]):
     """Zaptec HMI brightness number entity."""
 
-    entity_description: ZapNumberEntityDescription
+    entity_description: ZaptecNumberEntityDescription  # type: ignore[reportIncompatibleAssignment]
     _log_attribute = "_attr_native_value"
 
     @callback
@@ -143,15 +148,16 @@ class ZaptecHmiBrightness(ZaptecNumber[Charger]):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ZapNumberEntityDescription(ZaptecEntityDescription, NumberEntityDescription):
+class ZaptecNumberEntityDescription(ZaptecEntityDescription, NumberEntityDescription):
     """Class describing Zaptec number entities."""
 
     setting: str | None = None
 
 
 INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
-    ZapNumberEntityDescription(
+    ZaptecNumberEntityDescription(
         key="available_current",
+        api_field="AvailableCurrent",
         translation_key="available_current",
         device_class=NumberDeviceClass.CURRENT,
         native_min_value=0,
@@ -160,8 +166,9 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
         native_unit_of_measurement=const.UnitOfElectricCurrent.AMPERE,
         cls=ZaptecAvailableCurrentNumber,
     ),
-    ZapNumberEntityDescription(
+    ZaptecNumberEntityDescription(
         key="three_to_one_phase_switch_current",
+        api_field="ThreeToOnePhaseSwitchCurrent",
         translation_key="three_to_one_phase_switch_current",
         device_class=NumberDeviceClass.CURRENT,
         native_min_value=0,
@@ -173,8 +180,9 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
 ]
 
 CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
-    ZapNumberEntityDescription(
+    ZaptecNumberEntityDescription(
         key="charger_min_current",
+        api_field="ChargerMinCurrent",
         translation_key="charger_min_current",
         device_class=NumberDeviceClass.CURRENT,
         entity_category=EntityCategory.CONFIG,
@@ -185,8 +193,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         cls=ZaptecSettingNumber,
         setting="minChargeCurrent",
     ),
-    ZapNumberEntityDescription(
+    ZaptecNumberEntityDescription(
         key="charger_max_current",
+        api_field="ChargerMaxCurrent",
         translation_key="charger_max_current",
         device_class=NumberDeviceClass.CURRENT,
         entity_category=EntityCategory.CONFIG,
@@ -197,8 +206,9 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         cls=ZaptecSettingNumber,
         setting="maxChargeCurrent",
     ),
-    ZapNumberEntityDescription(
+    ZaptecNumberEntityDescription(
         key="hmi_brightness",
+        api_field="HmiBrightness",
         translation_key="hmi_brightness",
         entity_category=EntityCategory.CONFIG,
         icon="mdi:brightness-6",

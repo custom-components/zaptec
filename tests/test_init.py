@@ -156,10 +156,10 @@ async def test_first_time_setup_keeps_installation_of_selected_charger() -> None
     `_cleanup_devices` deletes untracked devices, dropping one on falsiness
     would reap a live installation's device.
     """
-    empty_install = make_installation({"id": "inst-empty"})
+    empty_install = make_installation({"Id": "inst-empty"})
     empty_install.__len__.return_value = 0  # falsy, as a real attribute-less one is
-    with_install = make_charger({"id": "chg-a"}, installation=empty_install)
-    without_install = make_charger({"id": "chg-b"}, installation=None)
+    with_install = make_charger({"Id": "chg-a"}, installation=empty_install)
+    without_install = make_charger({"Id": "chg-b"}, installation=None)
 
     tracked, all_present = await ZaptecManager.first_time_setup(
         _zaptec_double(
@@ -200,9 +200,9 @@ async def test_first_time_setup_tracked_devices(
     expected_all_present: bool,
 ) -> None:
     """`first_time_setup` reports both what to track and whether the account was complete."""
-    installation = make_installation({"id": "inst-1"})
-    charger_a = make_charger({"id": "chg-a"}, installation=installation)
-    charger_b = make_charger({"id": "chg-b"}, installation=installation)
+    installation = make_installation({"Id": "inst-1"})
+    charger_a = make_charger({"Id": "chg-a"}, installation=installation)
+    charger_b = make_charger({"Id": "chg-b"}, installation=installation)
     objects = {"inst-1": installation, "chg-a": charger_a, "chg-b": charger_b}
 
     tracked, all_present = await ZaptecManager.first_time_setup(

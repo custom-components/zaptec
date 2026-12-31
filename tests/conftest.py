@@ -1,6 +1,6 @@
 """Zaptec testing configuration file."""
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -9,24 +9,14 @@ from homeassistant.core import HomeAssistant
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pyzaptec import Charger, Installation, Zaptec
-from pyzaptec.utils import to_under
 
 from custom_components.zaptec.const import DOMAIN
 from custom_components.zaptec.manager import ZaptecManager
 
 
-def _backed_get(data: dict[str, Any]) -> Callable[..., Any]:
-    """Return a `.get()` backed by `data`, with `ZaptecBase`'s key normalization."""
-
-    def _get(key: str, default: Any = None) -> Any:
-        return {to_under(k): v for k, v in data.items()}.get(to_under(key), default)
-
-    return _get
-
-
 def reseed(obj: MagicMock, data: dict[str, Any]) -> None:
     """Replace the data behind a double built by `make_charger`/`make_installation`."""
-    obj.get.side_effect = _backed_get(data)
+    obj.get.side_effect = data.get
 
 
 INSTALLATION_DATA = {"Id": "inst-mock-1", "Name": "Mock Home"}
@@ -45,7 +35,7 @@ def make_charger(
 ) -> MagicMock:
     """Build a spec'd Charger double backed by `data`."""
     charger = MagicMock(spec=Charger)
-    charger.get.side_effect = _backed_get(data)
+    charger.get.side_effect = data.get
     charger.id = charger.get("Id")
     charger.name = charger.get("Name", "Mock Charger")
     charger.model = "Zaptec Charger"
@@ -60,7 +50,7 @@ def make_charger(
 def make_installation(data: dict[str, Any], *, chargers: Iterable[MagicMock] = ()) -> MagicMock:
     """Build a spec'd Installation double backed by `data`."""
     install = MagicMock(spec=Installation)
-    install.get.side_effect = _backed_get(data)
+    install.get.side_effect = data.get
     install.id = install.get("Id")
     install.name = install.get("Name", "Mock Installation")
     install.model = "Zaptec Installation"

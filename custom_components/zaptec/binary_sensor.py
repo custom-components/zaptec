@@ -15,13 +15,13 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .authorization import is_authorized
-from .entity import ZaptecBaseEntity
-from .manager import ZaptecConfigEntry, ZaptecEntityDescription
+from .entity import ZaptecBaseEntity, ZaptecEntityDescription
+from .manager import ZaptecConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class ZaptecBinarySensor(ZaptecBaseEntity, BinarySensorEntity):
+class ZaptecBinarySensor(ZaptecBaseEntity, BinarySensorEntity):  # type: ignore[misc]
     """Base class for Zaptec binary sensors."""
 
     # What to log on entity update
@@ -53,7 +53,7 @@ class ZaptecAuthorizedBinarySensor(ZaptecBinarySensor):
     def _update_from_zaptec(self) -> None:
         """Update the entity from Zaptec data."""
         # Called from ZaptecBaseEntity._handle_coordinator_update()
-        if self._get_zaptec_value(key="authentication_required", default=None) is False:
+        if self._get_zaptec_value(api_field="AuthenticationRequired", default=None) is False:
             # Nothing ever authorizes, so "Not authorized" would mislead.
             self._attr_is_on = None
         else:
@@ -63,13 +63,14 @@ class ZaptecAuthorizedBinarySensor(ZaptecBinarySensor):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ZapBinarySensorEntityDescription(ZaptecEntityDescription, BinarySensorEntityDescription):
+class ZaptecBinarySensorEntityDescription(ZaptecEntityDescription, BinarySensorEntityDescription):
     """Class describing Zaptec binary sensor entities."""
 
 
 INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
-    ZapBinarySensorEntityDescription(
+    ZaptecBinarySensorEntityDescription(
         key="active",
+        api_field="Active",
         name="Installation",  # Special case, no translation
         device_class=BinarySensorDeviceClass.CONNECTIVITY,  # False=disconnected, True=connected
         entity_category=const.EntityCategory.DIAGNOSTIC,
@@ -77,11 +78,12 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
         has_entity_name=False,
         cls=ZaptecActiveBinarySensor,
     ),
-    ZapBinarySensorEntityDescription(
+    ZaptecBinarySensorEntityDescription(
         # The Zaptec API is not consistent with the naming of the usage of
         # authorization and authentication. The Zaptec Portal seems to use
         # "authorisation" consistently.
         key="is_required_authentication",
+        api_field="IsRequiredAuthentication",
         translation_key="authorization_required",
         entity_category=const.EntityCategory.DIAGNOSTIC,
         icon="mdi:lock",
@@ -90,8 +92,9 @@ INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = [
 ]
 
 CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
-    ZapBinarySensorEntityDescription(
+    ZaptecBinarySensorEntityDescription(
         key="active",
+        api_field="Active",
         name="Charger",  # Special case, no translation
         device_class=BinarySensorDeviceClass.CONNECTIVITY,  # False=disconnected, True=connected
         entity_category=const.EntityCategory.DIAGNOSTIC,
@@ -99,25 +102,28 @@ CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
         has_entity_name=False,
         cls=ZaptecActiveBinarySensor,
     ),
-    ZapBinarySensorEntityDescription(
+    ZaptecBinarySensorEntityDescription(
         key="is_online",
+        api_field="IsOnline",
         translation_key="online",
         device_class=BinarySensorDeviceClass.CONNECTIVITY,  # False=disconnected, True=connected
         entity_category=const.EntityCategory.DIAGNOSTIC,
         icon="mdi:ev-station",
         cls=ZaptecBinarySensor,
     ),
-    ZapBinarySensorEntityDescription(
+    ZaptecBinarySensorEntityDescription(
         key="authentication_required",
+        api_field="AuthenticationRequired",
         translation_key="authorization_required",
         entity_category=const.EntityCategory.DIAGNOSTIC,
         icon="mdi:lock",
         cls=ZaptecBinarySensor,
     ),
-    ZapBinarySensorEntityDescription(
+    ZaptecBinarySensorEntityDescription(
         # Not diagnostic: with delayed charging the mode stays
         # Connected_Requesting whether or not it is authorized.
         key="charger_current_user_uuid",
+        api_field="ChargerCurrentUserUuid",
         translation_key="authorized",
         icon="mdi:lock-open-check",
         cls=ZaptecAuthorizedBinarySensor,

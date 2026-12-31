@@ -18,13 +18,13 @@ from .manager import ZaptecConfigEntry, ZaptecEntityDescription
 _LOGGER = logging.getLogger(__name__)
 
 
-class ZaptecButton(ZaptecBaseEntity[Charger], ButtonEntity):
+class ZaptecButton(ZaptecBaseEntity[Charger], ButtonEntity):  # type: ignore[misc]
     """Base class for Zaptec buttons."""
 
     @property
-    def available(self) -> bool:
+    def available(self) -> bool:  # type: ignore[reportIncompatibleMethodOverride]
         """Return True if entity is available."""
-        return super().available and self.zaptec_obj.is_command_valid(self.key)
+        return super().available and self.zaptec_obj.is_command_valid(self.api_field)
 
     async def async_press(self) -> None:
         """Press the button."""
@@ -35,54 +35,60 @@ class ZaptecButton(ZaptecBaseEntity[Charger], ButtonEntity):
         )
 
         try:
-            await self.zaptec_obj.command(self.key)
+            await self.zaptec_obj.command(self.api_field)
         except Exception as exc:
-            raise api_call_error(exc, f"Running command '{self.key}'") from exc
+            raise api_call_error(exc, f"Running command '{self.api_field}'") from exc
 
         await self.trigger_poll()
 
 
 @dataclass(frozen=True, kw_only=True)
-class ZapButtonEntityDescription(ZaptecEntityDescription, ButtonEntityDescription):
+class ZaptecButtonEntityDescription(ZaptecEntityDescription, ButtonEntityDescription):
     """Class describing Zaptec button entities."""
 
 
 INSTALLATION_ENTITIES: list[ZaptecEntityDescription] = []
 
 CHARGER_ENTITIES: list[ZaptecEntityDescription] = [
-    ZapButtonEntityDescription(
+    ZaptecButtonEntityDescription(
         key="resume_charging",
+        api_field="ResumeCharging",
         translation_key="resume_charging",
         icon="mdi:play-circle-outline",
         cls=ZaptecButton,
     ),
-    ZapButtonEntityDescription(
+    ZaptecButtonEntityDescription(
         key="stop_charging_final",
+        api_field="StopChargingFinal",
         translation_key="stop_charging",
         icon="mdi:pause-circle-outline",
         cls=ZaptecButton,
     ),
-    ZapButtonEntityDescription(
+    ZaptecButtonEntityDescription(
         key="authorize_charge",
+        api_field="AuthorizeCharge",
         translation_key="authorize_charge",
         icon="mdi:lock-check-outline",
         cls=ZaptecButton,
     ),
-    ZapButtonEntityDescription(
+    ZaptecButtonEntityDescription(
         key="deauthorize_and_stop",
+        api_field="DeauthorizeAndStop",
         translation_key="deauthorize_and_stop",
         icon="mdi:lock-remove-outline",
         cls=ZaptecButton,
     ),
-    ZapButtonEntityDescription(
+    ZaptecButtonEntityDescription(
         key="restart_charger",
+        api_field="RestartCharger",
         translation_key="restart_charger",
         entity_category=const.EntityCategory.CONFIG,
         icon="mdi:restart",
         cls=ZaptecButton,
     ),
-    ZapButtonEntityDescription(
+    ZaptecButtonEntityDescription(
         key="upgrade_firmware",
+        api_field="UpgradeFirmware",
         translation_key="upgrade_firmware",
         entity_category=const.EntityCategory.CONFIG,
         icon="mdi:memory",
