@@ -11,19 +11,22 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 import probatio as vol
-from pyzaptec import (
-    AuthenticationError,
-    Charger,
-    RequestConnectionError,
-    RequestDataError,
-    RequestRetryError,
-    RequestTimeoutError,
-    Zaptec,
-)
+from pyzaptec import AuthenticationError, Charger, RequestDataError, Zaptec
 
 from .const import CONF_CHARGERS, CONF_MANUAL_SELECT, CONF_PREFIX, DOMAIN
+from .errors import is_temporary_error
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _error_key(err: Exception) -> str:
+    """Return the translation key for an error from the Zaptec API."""
+    if isinstance(err, AuthenticationError):
+        return "invalid_auth"
+    if isinstance(err, RequestDataError) or is_temporary_error(err):
+        return "cannot_connect"
+    _LOGGER.error("Unexpected exception", exc_info=err)
+    return "unknown"
 
 
 class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
@@ -33,64 +36,33 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         """Initialize the config flow handler."""
-        self.zaptec: Zaptec | None = None
+        self.zaptec: Zaptec
         self.user_input: dict[str, Any] = {}
-        self.chargers: tuple[dict[str, str], dict[str, str]] | None = None
-        self.is_zaptec_built: bool = False
-        """Flag indicating if the Zaptec hierarchy has been built."""
+        self.chargers: dict[str, str] = {}
 
     async def _validate_account(self, user_input: dict[str, Any]) -> dict[str, str]:
         """Validate the Zaptec account credentials and return any errors."""
         errors: dict[str, str] = {}
 
         try:
-            self.is_zaptec_built = False
             self.zaptec = Zaptec(
                 username=user_input[CONF_USERNAME],
                 password=user_input[CONF_PASSWORD],
                 client=async_get_clientsession(self.hass),
             )
             await self.zaptec.login()
-        except RequestConnectionError, RequestTimeoutError:
-            errors["base"] = "cannot_connect"
-        except AuthenticationError:
-            errors["base"] = "invalid_auth"
-        except Exception:
-            _LOGGER.exception("Unexpected exception")
-            errors["base"] = "unknown"
+        except Exception as err:
+            errors["base"] = _error_key(err)
 
         return errors
 
-    async def _get_chargers(self) -> tuple[dict[str, str], dict[str, str]]:
-        """Fetch a list of chargers from the Zaptec API."""
-        errors: dict[str, str] = {}
-        chargers: list[Charger] = []
-
-        # Cache the chargers to avoid multiple API calls
-        if self.chargers is not None:
-            return self.chargers
-
-        # This sets up a new account if it doesn't exist
-        if self.zaptec is None:
-            errors = await self._validate_account(self.user_input)
-
+    async def _fetch_chargers(self) -> dict[str, str]:
+        """Fetch the chargers of the account and return any errors."""
         try:
-            if self.zaptec is not None and not errors:
-                # Build the hierarchy, but don't fetch any detailed data yet
-                if not self.is_zaptec_built:
-                    await self.zaptec.build()
-                    self.is_zaptec_built = True
-
-                # Get all chargers
-                chargers = list(self.zaptec.chargers)
-
-        except RequestConnectionError, RequestTimeoutError, RequestDataError, RequestRetryError:
-            errors["base"] = "cannot_connect"
-        except AuthenticationError:
-            errors["base"] = "invalid_auth"
-        except Exception:
-            _LOGGER.exception("Unexpected exception")
-            errors["base"] = "unknown"
+            # Build the hierarchy, but don't fetch any detailed data yet
+            await self.zaptec.build()
+        except Exception as err:
+            return {"base": _error_key(err)}
 
         def charger_text(charger: Charger) -> str:
             """Format the charger text for display."""
@@ -101,12 +73,8 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
                 text += f" of {charger.installation.name} installation"
             return text
 
-        if errors:
-            self.is_zaptec_built = False
-
-        result = {charger.id: charger_text(charger) for charger in chargers}, errors
-        self.chargers = result
-        return result
+        self.chargers = {charger.id: charger_text(charger) for charger in self.zaptec.chargers}
+        return {}
 
     def get_suggested_values(self) -> dict[str, Any]:
         """Get suggested values for the user input."""
@@ -152,12 +120,14 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
 
                 self.user_input = user_input
 
-                # Display the optional charger selection form
-                if user_input.get(CONF_MANUAL_SELECT, False):
-                    return await self.async_step_chargers()
+                if not user_input.get(CONF_MANUAL_SELECT, False):
+                    return self.finalize_user_input(self.user_input)
 
-                # Finalize the user input
-                return self.finalize_user_input(self.user_input)
+                # Fetch the chargers here, since the charger form can't be
+                # submitted without them. On errors, this form allows a retry.
+                errors = await self._fetch_chargers()
+                if not errors:
+                    return await self.async_step_chargers()
 
         schema = vol.Schema(
             {
@@ -204,12 +174,9 @@ class ZaptecFlowHandler(ConfigFlow, domain=DOMAIN):
 
             errors["base"] = "no_chargers_selected"
 
-        chargers, _errors = await self._get_chargers()
-        errors.update(_errors)
-
         schema = vol.Schema(
             {
-                vol.Required(CONF_CHARGERS): cv.multi_select(chargers),
+                vol.Required(CONF_CHARGERS): cv.multi_select(self.chargers),
             }
         )
 

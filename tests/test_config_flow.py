@@ -100,8 +100,11 @@ async def test_user_flow_creates_an_entry(
         pytest.param(RequestTimeoutError("slow"), "cannot_connect", id="timeout"),
         pytest.param(AuthenticationError("bad credentials"), "invalid_auth", id="authentication"),
         pytest.param(
-            RequestError("unavailable", HTTPStatus.SERVICE_UNAVAILABLE), "unknown", id="http-503"
+            RequestError("unavailable", HTTPStatus.SERVICE_UNAVAILABLE),
+            "cannot_connect",
+            id="http-503",
         ),
+        pytest.param(RequestError("forbidden", HTTPStatus.FORBIDDEN), "unknown", id="http-403"),
         pytest.param(ValueError("bug"), "unknown", id="unexpected"),
     ],
 )
@@ -183,22 +186,56 @@ async def test_charger_without_details_is_listed(
         pytest.param(RequestRetryError("500 retries exhausted"), "cannot_connect", id="retries"),
         pytest.param(AuthenticationError("bad credentials"), "invalid_auth", id="authentication"),
         pytest.param(
-            RequestError("unavailable", HTTPStatus.SERVICE_UNAVAILABLE), "unknown", id="http-503"
+            RequestError("unavailable", HTTPStatus.SERVICE_UNAVAILABLE),
+            "cannot_connect",
+            id="http-503",
         ),
+        pytest.param(RequestError("forbidden", HTTPStatus.FORBIDDEN), "unknown", id="http-403"),
         pytest.param(ValueError("bug"), "unknown", id="unexpected"),
     ],
 )
-async def test_charger_selection_reports_api_errors(
-    hass: HomeAssistant, mock_zaptec: MagicMock, error: Exception, expected: str
+async def test_user_flow_recovers_from_errors_fetching_the_chargers(
+    hass: HomeAssistant,
+    mock_zaptec: MagicMock,
+    flow_zaptec: MagicMock,
+    error: Exception,
+    expected: str,
 ) -> None:
-    """The charger form shows why the chargers can't be fetched."""
+    """When the chargers can't be fetched, the first form shows why and allows a retry."""
+    user_input = CREDENTIALS | {CONF_MANUAL_SELECT: True}
     mock_zaptec.build.side_effect = error
+    result = await _start_user_flow(hass, user_input)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": expected}
 
-    result = await _start_user_flow(hass, CREDENTIALS | {CONF_MANUAL_SELECT: True})
-
+    mock_zaptec.build.side_effect = None
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "chargers"
-    assert result["errors"] == {"base": expected}
+    assert result["errors"] == {}
+    assert list(result["data_schema"].schema[CONF_CHARGERS].options) == ["chg-mock-1"]
+    # The client of the failed attempt can be partly built, so it is not reused
+    assert flow_zaptec.call_count == 2  # noqa: PLR2004
+
+
+async def test_reconfigure_recovers_from_errors_fetching_the_chargers(
+    hass: HomeAssistant, mock_zaptec: MagicMock, entry: MockConfigEntry
+) -> None:
+    """Reconfiguring can be retried too, with the current chargers still suggested."""
+    user_input = CREDENTIALS | {CONF_MANUAL_SELECT: True}
+    result = await entry.start_reconfigure_flow(hass)
+    mock_zaptec.build.side_effect = RequestTimeoutError("slow")
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    mock_zaptec.build.side_effect = None
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
+    assert result["step_id"] == "chargers"
+    assert result["errors"] == {}
+    assert _suggested_values(result) == {CONF_CHARGERS: ["chg-old-1"]}
 
 
 async def test_reconfigure_updates_the_entry(
